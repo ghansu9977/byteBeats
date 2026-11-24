@@ -1,0 +1,139 @@
+'use client';
+
+import React from 'react';
+import { CURATED_SONGS } from '@/data/mockData';
+import { usePlayer } from '@/context/PlayerContext';
+import { useMusic } from '@/context/MusicContext';
+import { Play, Shuffle, Heart, Flame, Clock } from 'lucide-react';
+
+export default function TrendingView() {
+  const { playSong, currentSong, isPlaying } = usePlayer();
+  const { isSongLiked, toggleLikeSong } = useMusic();
+
+  const handlePlayAll = () => {
+    if (CURATED_SONGS.length > 0) {
+      playSong(CURATED_SONGS[0], CURATED_SONGS);
+    }
+  };
+
+  const handleShufflePlay = () => {
+    if (CURATED_SONGS.length > 0) {
+      const shuffled = [...CURATED_SONGS].sort(() => Math.random() - 0.5);
+      playSong(shuffled[0], shuffled);
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-8 space-y-6 pb-56 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 text-xs font-semibold mb-2">
+            <Flame size={14} />
+            <span>Global & Regional Hot 50</span>
+          </div>
+          <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">Trending Songs</h2>
+          <p className="text-xs text-gray-400 mt-1">The most popular songs right now across ByteBeats</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handlePlayAll}
+            className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-full shadow-lg shadow-rose-600/30 transition active:scale-95"
+          >
+            <Play size={16} fill="currentColor" />
+            <span>Play All</span>
+          </button>
+          <button
+            onClick={handleShufflePlay}
+            className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-medium rounded-full border border-white/10 transition active:scale-95"
+          >
+            <Shuffle size={15} />
+            <span>Shuffle</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Table (Matching 03 Trending Songs screenshot) */}
+      <div className="bg-[#141419] border border-white/5 rounded-2xl overflow-hidden shadow-xl">
+        <div className="grid grid-cols-12 px-5 py-3 border-b border-white/5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+          <div className="col-span-1">#</div>
+          <div className="col-span-6 md:col-span-5">Title</div>
+          <div className="hidden md:block md:col-span-3">Artist</div>
+          <div className="col-span-3 md:col-span-2 text-right">Plays</div>
+          <div className="col-span-2 md:col-span-1 text-right flex items-center justify-end">
+            <Clock size={14} />
+          </div>
+        </div>
+
+        <div className="divide-y divide-white/5">
+          {CURATED_SONGS.map((song, index) => {
+            const isPlayingThis = currentSong?.id === song.id && isPlaying;
+            const isLiked = isSongLiked(song.id);
+
+            return (
+              <div
+                key={song.id}
+                onClick={() => playSong(song, CURATED_SONGS)}
+                className={`group grid grid-cols-12 items-center px-5 py-3 hover:bg-white/5 cursor-pointer transition ${
+                  isPlayingThis ? 'bg-rose-500/10' : ''
+                }`}
+              >
+                {/* Rank Number / Play Icon */}
+                <div className="col-span-1 text-sm font-semibold text-gray-400 group-hover:text-white">
+                  {isPlayingThis ? (
+                    <div className="flex items-center gap-0.5">
+                      <span className="w-1 bg-rose-500 rounded-full animate-eq-1" />
+                      <span className="w-1 bg-rose-500 rounded-full animate-eq-2" />
+                      <span className="w-1 bg-rose-500 rounded-full animate-eq-3" />
+                    </div>
+                  ) : (
+                    <span>{index + 1}</span>
+                  )}
+                </div>
+
+                {/* Title & Cover */}
+                <div className="col-span-6 md:col-span-5 flex items-center gap-3 min-w-0 pr-2">
+                  <div className="relative w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 bg-[#23232c]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={song.cover} alt={song.title} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className={`text-sm font-semibold truncate ${isPlayingThis ? 'text-rose-400' : 'text-white'}`}>
+                      {song.title}
+                    </p>
+                    <p className="text-xs text-gray-400 truncate md:hidden">{song.artist}</p>
+                  </div>
+                </div>
+
+                {/* Artist (Desktop) */}
+                <div className="hidden md:block md:col-span-3 text-xs text-gray-300 truncate">
+                  {song.artist}
+                </div>
+
+                {/* Plays */}
+                <div className="col-span-3 md:col-span-2 text-right text-xs text-gray-400 font-mono">
+                  {song.plays || '150M'}
+                </div>
+
+                {/* Duration & Like */}
+                <div className="col-span-2 md:col-span-1 flex items-center justify-end gap-2">
+                  <span className="text-xs text-gray-400 font-mono">{song.durationFormatted}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLikeSong(song.id);
+                    }}
+                    className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 hover:text-white'}`}
+                  >
+                    <Heart size={15} fill={isLiked ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

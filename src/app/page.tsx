@@ -1,0 +1,111 @@
+'use client';
+
+import React from 'react';
+import { PlayerProvider } from '@/context/PlayerContext';
+import { MusicProvider, useMusic } from '@/context/MusicContext';
+import { RainProvider } from '@/context/RainContext';
+import RainCanvas from '@/components/ui/RainCanvas';
+import Sidebar from '@/components/sidebar/Sidebar';
+import Header from '@/components/header/Header';
+import BottomPlayer from '@/components/player/BottomPlayer';
+import MobileBottomBar from '@/components/navigation/MobileBottomBar';
+import YouTubeIframePlayer from '@/components/player/YouTubeIframePlayer';
+import QueueDrawer from '@/components/player/QueueDrawer';
+import CreatePlaylistModal from '@/components/modals/CreatePlaylistModal';
+import DirectYouTubeModal from '@/components/modals/DirectYouTubeModal';
+
+import HomeView from '@/components/views/HomeView';
+import BrowseView from '@/components/views/BrowseView';
+import TrendingView from '@/components/views/TrendingView';
+import AlbumView from '@/components/views/AlbumView';
+import ArtistView from '@/components/views/ArtistView';
+import PlaylistsView from '@/components/views/PlaylistsView';
+import PlaylistDetailView from '@/components/views/PlaylistDetailView';
+import SearchView from '@/components/views/SearchView';
+import RadioView from '@/components/views/RadioView';
+import LikedSongsView from '@/components/views/LikedSongsView';
+import ProfileView from '@/components/views/ProfileView';
+import AllArtistsView from '@/components/views/AllArtistsView';
+
+function MainAppShell() {
+  const { currentView } = useMusic();
+
+  const renderActiveView = () => {
+    switch (currentView) {
+      case 'home':
+        return <HomeView />;
+      case 'browse':
+        return <BrowseView />;
+      case 'trending':
+        return <TrendingView />;
+      case 'album':
+        return <AlbumView />;
+      case 'artist':
+        return <ArtistView />;
+      case 'playlists':
+        return <PlaylistsView />;
+      case 'playlist-detail':
+        return <PlaylistDetailView />;
+      case 'search':
+        return <SearchView />;
+      case 'radio':
+        return <RadioView />;
+      case 'liked':
+        return <LikedSongsView />;
+      case 'profile':
+        return <ProfileView />;
+      case 'artists':
+        return <AllArtistsView />;
+      default:
+        return <HomeView />;
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0b0e] text-white">
+      {/* Navigation Sidebar */}
+      <Sidebar />
+
+      {/* Main View Area */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#0e0e13]">
+        <Header />
+
+        {/* Scrollable View Content with clean flex boundaries */}
+        <main id="main-scroll-container" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar overscroll-contain">
+          {renderActiveView()}
+        </main>
+      </div>
+
+      {/* Persistent Bottom Music Player */}
+      <BottomPlayer />
+
+      {/* Mobile Custom Bottom Navigation Bar */}
+      <MobileBottomBar />
+
+      {/* Up Next Queue Side Drawer */}
+      <QueueDrawer />
+
+      {/* YouTube IFrame Player (Audio / Floating PiP Video) */}
+      <YouTubeIframePlayer />
+
+      {/* Modals */}
+      <CreatePlaylistModal />
+      <DirectYouTubeModal />
+
+      {/* Atmospheric Rain & Lightning Canvas Overlay */}
+      <RainCanvas />
+    </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <PlayerProvider>
+      <MusicProvider>
+        <RainProvider>
+          <MainAppShell />
+        </RainProvider>
+      </MusicProvider>
+    </PlayerProvider>
+  );
+}

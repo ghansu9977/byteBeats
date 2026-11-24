@@ -1,0 +1,299 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { Song, Playlist, Artist, RadioStation, UserProfile, ViewType } from '@/types/music';
+import { CURATED_SONGS, INITIAL_PLAYLISTS, ALL_ARTISTS } from '@/data/mockData';
+
+interface MusicContextType {
+  currentView: ViewType;
+  setCurrentView: (view: ViewType) => void;
+  selectedPlaylistId: string | null;
+  setSelectedPlaylistId: (id: string | null) => void;
+  selectedArtistId: string | null;
+  setSelectedArtistId: (id: string | null) => void;
+  selectedGenreId: string | null;
+  setSelectedGenreId: (genre: string | null) => void;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  likedSongIds: string[];
+  toggleLikeSong: (songId: string) => void;
+  isSongLiked: (songId: string) => boolean;
+  playlists: Playlist[];
+  createPlaylist: (title: string, description?: string, cover?: string) => Playlist;
+  importYouTubePlaylist: (urlOrId: string, customTitle?: string, customDescription?: string) => Playlist | null;
+  deletePlaylist: (id: string) => void;
+  addSongToPlaylist: (playlistId: string, song: Song) => void;
+  removeSongFromPlaylist: (playlistId: string, songId: string) => void;
+  history: Song[];
+  addToHistory: (song: Song) => void;
+  userProfile: UserProfile;
+  updateUserProfile: (updates: Partial<UserProfile>) => void;
+  isCreatePlaylistOpen: boolean;
+  setCreatePlaylistOpen: (open: boolean) => void;
+  isDirectYTOpen: boolean;
+  setDirectYTOpen: (open: boolean) => void;
+  isMobileMenuOpen: boolean;
+  setMobileMenuOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
+  navigateBack: () => void;
+  canNavigateBack: boolean;
+  allSongs: Song[];
+  allArtists: Artist[];
+}
+
+const DEFAULT_PROFILE: UserProfile = {
+  name: 'Music Explorer',
+  tagline: 'Vibing with ByteBeats Direct',
+  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+  audioQuality: 'Ultra HD (320kbps)',
+  equalizer: 'Bass Boost',
+  accentColor: '#ff385c',
+};
+
+const MusicContext = createContext<MusicContextType | undefined>(undefined);
+
+export function MusicProvider({ children }: { children: React.ReactNode }) {
+  const [currentView, setCurrentViewState] = useState<ViewType>('home');
+  const [viewHistory, setViewHistory] = useState<ViewType[]>(['home']);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
+  const [selectedArtistId, setSelectedArtistId] = useState<string | null>('arijit-singh');
+  const [selectedGenreId, setSelectedGenreId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isMobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
+  const [likedSongIds, setLikedSongIds] = useState<string[]>(['song-satranga', 'song-heeriye', 'song-apna-bana-le']);
+  const [playlists, setPlaylists] = useState<Playlist[]>(INITIAL_PLAYLISTS);
+  const [history, setHistory] = useState<Song[]>([CURATED_SONGS[0], CURATED_SONGS[1]]);
+  const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_PROFILE);
+
+  const [isCreatePlaylistOpen, setCreatePlaylistOpen] = useState<boolean>(false);
+  const [isDirectYTOpen, setDirectYTOpen] = useState<boolean>(false);
+
+  // Load from localStorage on mount (Direct flow, no login needed!)
+  useEffect(() => {
+    try {
+      const savedLikes = localStorage.getItem('bytebeats_liked_songs');
+      if (savedLikes) setLikedSongIds(JSON.parse(savedLikes));
+
+      const savedPlaylists = localStorage.getItem('bytebeats_playlists');
+      if (savedPlaylists) {
+        const parsed: Playlist[] = JSON.parse(savedPlaylists);
+        const userCreated = parsed.filter((p) => p.isUserCreated);
+        const merged = [
+          ...INITIAL_PLAYLISTS,
+          ...userCreated.filter((up) => !INITIAL_PLAYLISTS.some((ip) => ip.id === up.id)),
+        ];
+        setPlaylists(merged);
+      } else {
+        setPlaylists(INITIAL_PLAYLISTS);
+      }
+
+      const savedHistory = localStorage.getItem('bytebeats_history');
+      if (savedHistory) setHistory(JSON.parse(savedHistory));
+
+      const savedProfile = localStorage.getItem('bytebeats_profile');
+      if (savedProfile) setUserProfile(JSON.parse(savedProfile));
+    } catch (e) {
+      console.warn('Could not read from localStorage', e);
+    }
+  }, []);
+
+  // Save to localStorage when state updates
+  useEffect(() => {
+    try {
+      localStorage.setItem('bytebeats_liked_songs', JSON.stringify(likedSongIds));
+    } catch (e) {}
+  }, [likedSongIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bytebeats_playlists', JSON.stringify(playlists));
+    } catch (e) {}
+  }, [playlists]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bytebeats_history', JSON.stringify(history));
+    } catch (e) {}
+  }, [history]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bytebeats_profile', JSON.stringify(userProfile));
+    } catch (e) {}
+  }, [userProfile]);
+
+  const setCurrentView = (view: ViewType) => {
+    setCurrentViewState(view);
+    setViewHistory((prev) => [...prev, view]);
+    setMobileMenuOpen(false); // Close mobile drawer when route changes
+  };
+
+  const navigateBack = () => {
+    if (viewHistory.length > 1) {
+      const newHist = [...viewHistory];
+      newHist.pop(); // remove current
+      const prevView = newHist[newHist.length - 1];
+      setViewHistory(newHist);
+      setCurrentViewState(prevView);
+    }
+  };
+
+  const toggleLikeSong = (songId: string) => {
+    setLikedSongIds((prev) => {
+      if (prev.includes(songId)) {
+        return prev.filter((id) => id !== songId);
+      } else {
+        return [...prev, songId];
+      }
+    });
+  };
+
+  const isSongLiked = (songId: string) => {
+    return likedSongIds.includes(songId);
+  };
+
+  const createPlaylist = (title: string, description?: string, cover?: string) => {
+    const newPlaylist: Playlist = {
+      id: `pl-${Date.now()}`,
+      title: title.trim(),
+      description: description || 'Created with ByteBeats Direct',
+      cover: cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80',
+      songs: [],
+      isUserCreated: true,
+      createdAt: new Date().toLocaleDateString(),
+    };
+
+    setPlaylists((prev) => [newPlaylist, ...prev]);
+    return newPlaylist;
+  };
+
+  const importYouTubePlaylist = (urlOrId: string, customTitle?: string, customDescription?: string): Playlist | null => {
+    const trimmed = urlOrId.trim();
+    let plId: string | null = null;
+    
+    // Check if directly a playlist ID
+    if (/^(PL|RD|OLAK5uy_)[a-zA-Z0-9_-]{8,}$/i.test(trimmed)) {
+      plId = trimmed;
+    } else {
+      const match = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
+      if (match && match[1]) {
+        plId = match[1];
+      }
+    }
+
+    if (!plId) return null;
+
+    // Check if already in playlists
+    const existing = playlists.find((p) => p.youtubePlaylistId === plId);
+    if (existing) {
+      return existing;
+    }
+
+    const newPlaylist: Playlist = {
+      id: `yt-pl-${plId}`,
+      title: customTitle?.trim() || `YouTube Playlist (${plId.slice(0, 10)})`,
+      description: customDescription?.trim() || 'Direct Imported YouTube Playlist • Continuous Autoplay',
+      cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80',
+      songs: [],
+      youtubePlaylistId: plId,
+      isUserCreated: true,
+      createdAt: new Date().toLocaleDateString(),
+    };
+
+    setPlaylists((prev) => [newPlaylist, ...prev]);
+    return newPlaylist;
+  };
+
+  const deletePlaylist = (id: string) => {
+    setPlaylists((prev) => prev.filter((pl) => pl.id !== id));
+    if (selectedPlaylistId === id) {
+      setSelectedPlaylistId(null);
+      setCurrentView('playlists');
+    }
+  };
+
+  const addSongToPlaylist = (playlistId: string, song: Song) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => {
+        if (pl.id === playlistId) {
+          const exists = pl.songs.some((s) => s.id === song.id || s.youtubeId === song.youtubeId);
+          if (exists) return pl;
+          return { ...pl, songs: [...pl.songs, song] };
+        }
+        return pl;
+      })
+    );
+  };
+
+  const removeSongFromPlaylist = (playlistId: string, songId: string) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => {
+        if (pl.id === playlistId) {
+          return { ...pl, songs: pl.songs.filter((s) => s.id !== songId) };
+        }
+        return pl;
+      })
+    );
+  };
+
+  const addToHistory = (song: Song) => {
+    setHistory((prev) => {
+      const filtered = prev.filter((s) => s.id !== song.id && s.youtubeId !== song.youtubeId);
+      return [song, ...filtered].slice(0, 30);
+    });
+  };
+
+  const updateUserProfile = (updates: Partial<UserProfile>) => {
+    setUserProfile((prev) => ({ ...prev, ...updates }));
+  };
+
+  return (
+    <MusicContext.Provider
+      value={{
+        currentView,
+        setCurrentView,
+        selectedPlaylistId,
+        setSelectedPlaylistId,
+        selectedArtistId,
+        setSelectedArtistId,
+        selectedGenreId,
+        setSelectedGenreId,
+        searchQuery,
+        setSearchQuery,
+        likedSongIds,
+        toggleLikeSong,
+        isSongLiked,
+        playlists,
+        createPlaylist,
+        importYouTubePlaylist,
+        deletePlaylist,
+        addSongToPlaylist,
+        removeSongFromPlaylist,
+        history,
+        addToHistory,
+        userProfile,
+        updateUserProfile,
+        isCreatePlaylistOpen,
+        setCreatePlaylistOpen,
+        isDirectYTOpen,
+        setDirectYTOpen,
+        isMobileMenuOpen,
+        setMobileMenuOpen,
+        navigateBack,
+        canNavigateBack: viewHistory.length > 1,
+        allSongs: CURATED_SONGS,
+        allArtists: ALL_ARTISTS,
+      }}
+    >
+      {children}
+    </MusicContext.Provider>
+  );
+}
+
+export function useMusic() {
+  const context = useContext(MusicContext);
+  if (!context) {
+    throw new Error('useMusic must be used within MusicProvider');
+  }
+  return context;
+}
