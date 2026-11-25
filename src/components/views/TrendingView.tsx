@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { CURATED_SONGS } from '@/data/mockData';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
@@ -9,6 +9,7 @@ import { Play, Shuffle, Heart, Flame, Clock } from 'lucide-react';
 export default function TrendingView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
   const { isSongLiked, toggleLikeSong } = useMusic();
+  const [displayCount, setDisplayCount] = useState(10);
 
   const handlePlayAll = () => {
     if (CURATED_SONGS.length > 0) {
@@ -67,7 +68,7 @@ export default function TrendingView() {
         </div>
 
         <div className="divide-y divide-white/5">
-          {CURATED_SONGS.map((song, index) => {
+          {CURATED_SONGS.slice(0, displayCount).map((song, index) => {
             const isPlayingThis = currentSong?.id === song.id && isPlaying;
             const isLiked = isSongLiked(song.id);
 
@@ -96,7 +97,7 @@ export default function TrendingView() {
                 <div className="col-span-6 md:col-span-5 flex items-center gap-3 min-w-0 pr-2">
                   <div className="relative w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 bg-[#23232c]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={song.cover} alt={song.title} className="w-full h-full object-cover" />
+                    <img src={song.cover} alt={song.title} loading="lazy" className="w-full h-full object-cover" />
                   </div>
                   <div className="min-w-0">
                     <p className={`text-sm font-semibold truncate ${isPlayingThis ? 'text-rose-400' : 'text-white'}`}>
@@ -133,6 +134,18 @@ export default function TrendingView() {
             );
           })}
         </div>
+
+        {/* Load More Button (10 at a time) */}
+        {CURATED_SONGS.length > displayCount && (
+          <div className="flex justify-center p-4 border-t border-white/5 bg-white/[0.01]">
+            <button
+              onClick={() => setDisplayCount((prev) => prev + 10)}
+              className="px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-white border border-white/10 transition active:scale-95"
+            >
+              Load Next 10 Songs (+10)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

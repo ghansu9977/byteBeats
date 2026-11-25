@@ -4,6 +4,7 @@ import React from 'react';
 import { PlayerProvider } from '@/context/PlayerContext';
 import { MusicProvider, useMusic } from '@/context/MusicContext';
 import { RainProvider } from '@/context/RainContext';
+import { FocusProvider } from '@/context/FocusContext';
 import RainCanvas from '@/components/ui/RainCanvas';
 import Sidebar from '@/components/sidebar/Sidebar';
 import Header from '@/components/header/Header';
@@ -13,6 +14,8 @@ import YouTubeIframePlayer from '@/components/player/YouTubeIframePlayer';
 import QueueDrawer from '@/components/player/QueueDrawer';
 import CreatePlaylistModal from '@/components/modals/CreatePlaylistModal';
 import DirectYouTubeModal from '@/components/modals/DirectYouTubeModal';
+import FocusSleepModal from '@/components/modals/FocusSleepModal';
+import AppLoader from '@/components/ui/AppLoader';
 
 import HomeView from '@/components/views/HomeView';
 import BrowseView from '@/components/views/BrowseView';
@@ -29,6 +32,14 @@ import AllArtistsView from '@/components/views/AllArtistsView';
 
 function MainAppShell() {
   const { currentView } = useMusic();
+  const scrollContainerRef = React.useRef<HTMLElement | null>(null);
+
+  // Always reset scroll to top whenever the user switches views
+  React.useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [currentView]);
 
   const renderActiveView = () => {
     switch (currentView) {
@@ -63,6 +74,9 @@ function MainAppShell() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0b0b0e] text-white">
+      {/* App Loader & Screen Transitions */}
+      <AppLoader />
+
       {/* Navigation Sidebar */}
       <Sidebar />
 
@@ -71,7 +85,11 @@ function MainAppShell() {
         <Header />
 
         {/* Scrollable View Content with clean flex boundaries */}
-        <main id="main-scroll-container" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar overscroll-contain">
+        <main
+          ref={scrollContainerRef}
+          id="main-scroll-container"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar overscroll-contain"
+        >
           {renderActiveView()}
         </main>
       </div>
@@ -91,6 +109,7 @@ function MainAppShell() {
       {/* Modals */}
       <CreatePlaylistModal />
       <DirectYouTubeModal />
+      <FocusSleepModal />
 
       {/* Atmospheric Rain & Lightning Canvas Overlay */}
       <RainCanvas />
@@ -103,7 +122,9 @@ export default function Page() {
     <PlayerProvider>
       <MusicProvider>
         <RainProvider>
-          <MainAppShell />
+          <FocusProvider>
+            <MainAppShell />
+          </FocusProvider>
         </RainProvider>
       </MusicProvider>
     </PlayerProvider>

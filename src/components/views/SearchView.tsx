@@ -29,6 +29,7 @@ export default function SearchView() {
   const [activeTab, setActiveTab] = useState<'all' | 'songs' | 'artists' | 'albums'>('all');
   const [liveResults, setLiveResults] = useState<Song[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [searchLimit, setSearchLimit] = useState<number>(10);
 
   // Filter local songs
   const localMatches = useMemo(() => {
@@ -163,6 +164,41 @@ export default function SearchView() {
         </div>
       </div>
 
+      {/* Shimmer Search Loading Skeleton */}
+      {isLoading && allResults.length === 0 && (
+        <div className="space-y-4 animate-pulse pt-2">
+          <div className="h-4 w-40 bg-white/10 rounded" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="p-3 bg-white/5 rounded-2xl border border-white/5 space-y-2.5">
+                <div className="aspect-square bg-white/10 rounded-xl" />
+                <div className="h-3.5 w-3/4 bg-white/10 rounded" />
+                <div className="h-2.5 w-1/2 bg-white/5 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* No Results Friendly State */}
+      {!isLoading && searchQuery.trim() && allResults.length === 0 && (
+        <div className="p-8 text-center bg-white/5 rounded-2xl border border-white/5 space-y-3">
+          <div className="text-3xl">🎵</div>
+          <h3 className="text-base font-bold text-white">No exact matches for &quot;{searchQuery}&quot;</h3>
+          <p className="text-xs text-gray-400 max-w-md mx-auto">
+            You can play any song or playlist directly using a YouTube link or explore top trending tracks below:
+          </p>
+          <div className="flex justify-center gap-2 pt-2">
+            <button
+              onClick={() => playSong(CURATED_SONGS[0], CURATED_SONGS)}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white shadow-lg shadow-rose-600/30 transition"
+            >
+              Play Top Trending Hits
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Results Grid */}
       {allResults.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -204,12 +240,12 @@ export default function SearchView() {
             </div>
           </div>
 
-          {/* Matching Songs List */}
+          {/* Matching Songs List (10 at a time) */}
           <div className="lg:col-span-7 space-y-3">
             <h3 className="text-base font-bold text-white">Matching Songs ({allResults.length})</h3>
 
             <div className="bg-[#141419] border border-white/5 rounded-2xl overflow-hidden divide-y divide-white/5 shadow-md">
-              {allResults.slice(0, 8).map((song) => {
+              {allResults.slice(0, searchLimit).map((song) => {
                 const isPlayingThis = currentSong?.id === song.id && isPlaying;
                 const isLiked = isSongLiked(song.id);
 
@@ -223,7 +259,7 @@ export default function SearchView() {
                   >
                     <div className="relative w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-[#242430]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={song.cover} alt={song.title} className="w-full h-full object-cover" />
+                      <img src={song.cover} alt={song.title} loading="lazy" className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                         <Play size={14} fill="white" className="text-white ml-0.5" />
                       </div>
@@ -251,6 +287,18 @@ export default function SearchView() {
                   </div>
                 );
               })}
+
+              {/* Load Next 10 Results Button */}
+              {allResults.length > searchLimit && (
+                <div className="flex justify-center p-3 bg-white/[0.01]">
+                  <button
+                    onClick={() => setSearchLimit((prev) => prev + 10)}
+                    className="px-5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-white border border-white/10 transition active:scale-95"
+                  >
+                    Load Next 10 Songs (+10)
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

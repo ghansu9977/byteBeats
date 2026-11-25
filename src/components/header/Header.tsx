@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { useRain } from '@/context/RainContext';
-import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X } from 'lucide-react';
+import { useFocus } from '@/context/FocusContext';
+import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X, Timer, Sparkles, Moon } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -18,9 +19,35 @@ export default function Header() {
   } = useMusic();
 
   const { isRainActive, toggleRain } = useRain();
+  const {
+    setFocusModalOpen,
+    sleepTimerActive,
+    sleepTimeLeft,
+    pomodoroState,
+    pomodoroTimeLeft,
+    isAmbientMasterActive,
+  } = useFocus();
   const [listenerCount, setListenerCount] = useState(1842);
   const [inputVal, setInputVal] = useState(searchQuery);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Active status text for Focus & Sleep
+  const getFocusBadge = () => {
+    if (pomodoroState === 'running') {
+      const m = Math.floor(pomodoroTimeLeft / 60);
+      const s = pomodoroTimeLeft % 60;
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+    if (sleepTimerActive) {
+      return `🌙 ${Math.ceil(sleepTimeLeft / 60)}m`;
+    }
+    if (isAmbientMasterActive) {
+      return '🎚️ Ambience';
+    }
+    return null;
+  };
+
+  const focusBadge = getFocusBadge();
 
   // Fluctuating real-time listener counter like Deluxe Salon Music
   useEffect(() => {
@@ -70,7 +97,7 @@ export default function Header() {
   };
 
   return (
-    <header className="md:h-16 px-3 sm:px-4 md:px-6 flex flex-col justify-center border-b border-white/5 bg-[#0e0e13]/95 backdrop-blur-xl sticky top-0 z-30 select-none py-2 md:py-0">
+    <header className="md:h-16 flex-shrink-0 px-3 sm:px-4 md:px-6 flex flex-col justify-center border-b border-white/5 bg-[#0e0e13] relative z-30 select-none py-2 md:py-0 shadow-md">
       {/* =========================================================================
           MOBILE HEADER LAYOUT (Below md) - Two-Row Pro Mobile Header
           Row 1: Brand & Actions, Row 2: 100% Full Width Spacious Search Bar
@@ -104,8 +131,22 @@ export default function Header() {
             </div>
           </div>
 
-          {/* Right: Rain Mood, YouTube Link, and Profile Avatar */}
-          <div className="flex items-center gap-2">
+          {/* Right: Focus Hub, Rain Mood, YouTube Link, and Profile Avatar */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Focus & Sleep Hub Trigger (Mobile) */}
+            <button
+              onClick={() => setFocusModalOpen(true)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition active:scale-90 border ${
+                focusBadge
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm shadow-rose-500/30 animate-pulse'
+                  : 'bg-white/5 text-gray-300 border-white/5 hover:text-white'
+              }`}
+              title="Focus & Sleep Hub"
+            >
+              <Timer size={13} className={focusBadge ? 'text-rose-400' : ''} />
+              <span>{focusBadge || 'Focus'}</span>
+            </button>
+
             {/* Rain Ambiance Mode Button */}
             <button
               onClick={toggleRain}
@@ -234,6 +275,25 @@ export default function Header() {
             <span className="font-mono text-[11px]">{listenerCount.toLocaleString()}</span>
             <span className="text-[10px] text-emerald-300/80">Vibing</span>
           </div>
+
+          {/* 🍅 Focus & Sleep Hub Trigger (Desktop) */}
+          <button
+            onClick={() => setFocusModalOpen(true)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${
+              focusBadge
+                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-lg shadow-rose-500/20'
+                : 'bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border-white/5'
+            }`}
+            title="Focus & Sleep Hub: Pomodoro, Sleep Timer & Soundscapes"
+          >
+            <Timer size={14} className={focusBadge ? 'animate-pulse text-rose-400' : ''} />
+            <span>Focus & Sleep</span>
+            {focusBadge && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-rose-500/30 text-rose-200 font-bold">
+                {focusBadge}
+              </span>
+            )}
+          </button>
 
           {/* 🌧️ Rain Ambiance Mode Toggle (Deluxe Salon Inspired) */}
           <button

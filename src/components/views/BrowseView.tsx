@@ -10,6 +10,7 @@ export default function BrowseView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
   const { isSongLiked, toggleLikeSong } = useMusic();
   const [activeGenre, setActiveGenre] = useState<string | null>(null);
+  const [displayLimit, setDisplayLimit] = useState(10);
 
   const displayedSongs = activeGenre
     ? CURATED_SONGS.filter(
@@ -19,6 +20,7 @@ export default function BrowseView() {
 
   const handlePlayGenre = (genreName: string) => {
     setActiveGenre(genreName);
+    setDisplayLimit(10);
     const genreTracks = CURATED_SONGS.filter(
       (s) => s.genre.toLowerCase() === genreName.toLowerCase()
     );
@@ -99,7 +101,7 @@ export default function BrowseView() {
         </div>
 
         <div className="bg-[#14141a] border border-white/5 rounded-2xl overflow-hidden divide-y divide-white/5">
-          {displayedSongs.map((song, index) => {
+          {displayedSongs.slice(0, displayLimit).map((song, index) => {
             const isPlayingThis = currentSong?.id === song.id && isPlaying;
             const isLiked = isSongLiked(song.id);
 
@@ -119,7 +121,7 @@ export default function BrowseView() {
                   className="relative w-11 h-11 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={song.cover} alt={song.title} className="w-full h-full object-cover" />
+                  <img src={song.cover} alt={song.title} loading="lazy" className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                     <Play size={15} fill="white" className="text-white ml-0.5" />
                   </div>
@@ -148,6 +150,18 @@ export default function BrowseView() {
             );
           })}
         </div>
+
+        {/* Load More Button (10 at a time) */}
+        {displayedSongs.length > displayLimit && (
+          <div className="flex justify-center pt-4">
+            <button
+              onClick={() => setDisplayLimit((prev) => prev + 10)}
+              className="px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-white border border-white/10 transition active:scale-95"
+            >
+              Load Next 10 Tracks (+10)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

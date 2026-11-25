@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
 import { useRain } from '@/context/RainContext';
+import { useFocus } from '@/context/FocusContext';
 import { formatTime } from '@/utils/formatters';
 import {
   Play,
@@ -19,7 +20,9 @@ import {
   ListMusic,
   Gauge,
   CloudRain,
-  Maximize2
+  Maximize2,
+  Timer,
+  Moon
 } from 'lucide-react';
 
 export default function BottomPlayer() {
@@ -49,6 +52,13 @@ export default function BottomPlayer() {
 
   const { isSongLiked, toggleLikeSong, setCurrentView } = useMusic();
   const { isRainActive, toggleRain } = useRain();
+  const {
+    setFocusModalOpen,
+    sleepTimerActive,
+    sleepTimeLeft,
+    pomodoroState,
+    pomodoroTimeLeft,
+  } = useFocus();
   const [isHoveringSeek, setIsHoveringSeek] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
 
@@ -301,6 +311,28 @@ export default function BottomPlayer() {
             </div>
           )}
         </div>
+
+        {/* Focus & Sleep Timer Hub Trigger */}
+        <button
+          onClick={() => setFocusModalOpen(true)}
+          className={`relative p-2 rounded-lg transition flex items-center gap-1.5 ${
+            pomodoroState === 'running'
+              ? 'text-rose-400 bg-rose-500/15 border border-rose-500/30'
+              : sleepTimerActive
+              ? 'text-indigo-400 bg-indigo-500/15 border border-indigo-500/30'
+              : 'text-gray-300 hover:text-white hover:bg-white/5'
+          }`}
+          title="Focus & Sleep Hub"
+        >
+          {sleepTimerActive ? <Moon size={17} className="animate-pulse" /> : <Timer size={18} />}
+          {(pomodoroState === 'running' || sleepTimerActive) && (
+            <span className="text-[10px] font-mono font-bold pr-1">
+              {pomodoroState === 'running'
+                ? `${Math.floor(pomodoroTimeLeft / 60)}:${(pomodoroTimeLeft % 60).toString().padStart(2, '0')}`
+                : `${Math.ceil(sleepTimeLeft / 60)}m`}
+            </span>
+          )}
+        </button>
 
         {/* Up Next / Queue Drawer Toggle */}
         <button
