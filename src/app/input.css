@@ -1,28 +1,83 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0b0e;
-  --surface: #141419;
-  --surface-hover: #1e1e26;
-  --surface-active: #272733;
-  --border: #242430;
-  --primary: #ff385c;
+  --background: #09090d;
+  --surface: #111118;
+  --surface-hover: #1a1a24;
+  --surface-active: #22222e;
+  --border: #1f1f2e;
+  --primary: #ff2d55;
   --primary-hover: #ff4d6d;
   --accent: #ff4757;
-  --text-main: #f3f4f6;
-  --text-muted: #9ca3af;
-  --text-subtle: #6b7280;
+  --text-main: #f0f0f8;
+  --text-muted: #9b9bb0;
+  --text-subtle: #60607a;
+  --glow-rose: rgba(255, 45, 85, 0.18);
+  --glow-rose-strong: rgba(255, 45, 85, 0.32);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 body {
   background-color: var(--background);
   color: var(--text-main);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow-x: hidden;
+  letter-spacing: -0.01em;
+}
+
+/* Glass morphism card utility */
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Rose glow utility */
+.rose-glow {
+  box-shadow: 0 0 24px var(--glow-rose), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.rose-glow-strong {
+  box-shadow: 0 0 40px var(--glow-rose-strong), 0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+/* Gradient text utility */
+.gradient-text {
+  background: linear-gradient(135deg, #ff2d55 0%, #ff6b6b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Animate fade-in for toasts and menus */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in-up 0.2s ease-out both;
+}
+
+/* Shimmer skeleton */
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, #18182a 25%, #22223a 50%, #18182a 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
 }
 
 /* Custom high-contrast scrollbars for all browsers */

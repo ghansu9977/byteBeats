@@ -132,24 +132,27 @@ export default function HomeView() {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-5 space-y-7 pb-40">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-6 space-y-8 pb-40">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-16 right-6 z-50 bg-[#1e1e28]/95 backdrop-blur-md border border-rose-500/40 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xl flex items-center gap-2 animate-bounce">
-          <Sparkles size={13} className="text-rose-500" />
-          <span>{toastMessage}</span>
+        <div className="fixed top-20 right-5 z-50 animate-fade-in"
+          style={{ background: 'rgba(20,20,30,0.95)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,45,85,0.3)', borderRadius: '14px', boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 20px rgba(255,45,85,0.1)' }}>
+          <div className="flex items-center gap-2.5 px-4 py-2.5 text-white text-xs font-semibold">
+            <Sparkles size={12} className="text-rose-400 flex-shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
         </div>
       )}
 
       {/* Top Greeting & Fast Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2 leading-tight">
             <span>{getGreeting()}</span>
             <span className="text-rose-500">✨</span>
           </h2>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Your personal soundtrack • 10 songs at a time
+          <p className="text-xs text-gray-500 mt-1 font-medium">
+            Your personal soundtrack • Vibe karo bina ruko 🎵
           </p>
         </div>
 
@@ -164,16 +167,18 @@ export default function HomeView() {
                 setCurrentView('liked');
               }
             }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold border border-rose-500/25 transition active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95"
+            style={{ background: 'rgba(255,45,85,0.08)', borderColor: 'rgba(255,45,85,0.2)', color: '#ff8099' }}
           >
-            <Heart size={13} fill="currentColor" className="text-rose-500" />
+            <Heart size={12} fill="currentColor" className="text-rose-500" />
             <span>Liked ({likedSongIds.length})</span>
           </button>
 
           {/* Play All Current Tab */}
           <button
             onClick={() => handlePlaySongWithFeedback(displayedSongs[0], displayedSongs)}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md shadow-rose-600/30 transition active:scale-95"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white transition active:scale-95"
+            style={{ background: 'linear-gradient(135deg, #ff2d55 0%, #e0003e 100%)', boxShadow: '0 4px 16px rgba(255,45,85,0.35)' }}
           >
             <Play size={13} fill="currentColor" />
             <span>Play All</span>
@@ -258,6 +263,8 @@ export default function HomeView() {
                 </div>
               </div>
               <p className="text-[11px] text-gray-400 line-clamp-1">{vibe.subtitle}</p>
+              {/* subtle bottom shine */}
+              <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent opacity-0 group-hover:opacity-100 transition" />
             </div>
           ))}
         </div>
@@ -459,7 +466,7 @@ export default function HomeView() {
       {/* =========================================================================
           2. SONGS LIST (STRICTLY 10 AT A TIME WITH TABS)
          ========================================================================= */}
-      <div className="space-y-3.5 bg-[#14141c]/80 border border-white/5 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <div className="space-y-3.5 rounded-2xl p-4 sm:p-5 shadow-lg" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Category Tabs Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
           <div className="flex items-center gap-2">

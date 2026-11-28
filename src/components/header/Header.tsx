@@ -98,7 +98,9 @@ export default function Header() {
   };
 
   return (
-    <header className="md:h-16 flex-shrink-0 px-3 sm:px-4 md:px-6 flex flex-col justify-center border-b border-white/5 bg-[#0e0e13] relative z-30 select-none py-2 md:py-0 shadow-md">
+    <header className="md:h-16 flex-shrink-0 px-3 sm:px-4 md:px-6 flex flex-col justify-center relative z-30 select-none py-2 md:py-0"
+      style={{ background: 'linear-gradient(to bottom, rgba(9,9,13,0.98) 0%, rgba(9,9,13,0.92) 100%)', borderBottom: '1px solid rgba(255,255,255,0.05)', boxShadow: '0 1px 24px rgba(0,0,0,0.5)' }}
+    >
       {/* =========================================================================
           MOBILE HEADER LAYOUT (Below md) - Two-Row Pro Mobile Header
           Row 1: Brand & Actions, Row 2: 100% Full Width Spacious Search Bar
@@ -258,16 +260,40 @@ export default function Header() {
         <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl mx-4">
           <div className="relative group">
             <Search
-              size={18}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-rose-500 transition-colors pointer-events-none"
+              size={16}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-rose-500 transition-colors pointer-events-none"
             />
             <input
               type="text"
               value={inputVal}
               onChange={handleSearchChange}
-              placeholder="Search for songs, artists, albums, or paste YouTube link..."
-              className="w-full bg-[#1b1b22] text-sm text-white placeholder-gray-400 pl-10 pr-4 py-2.5 rounded-full border border-white/5 focus:border-rose-500/50 focus:bg-[#202029] focus:outline-none transition-all shadow-inner"
+              placeholder="Search songs, artists, albums, or paste YouTube link..."
+              className="w-full text-sm text-white placeholder-gray-500 pl-11 pr-10 py-2.5 rounded-full border focus:outline-none transition-all"
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                borderColor: 'rgba(255,255,255,0.08)',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.07)';
+                e.currentTarget.style.borderColor = 'rgba(255,45,85,0.5)';
+                e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,45,85,0.1)';
+                if (currentView !== 'search') setCurrentView('search');
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
+                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+                e.currentTarget.style.boxShadow = 'none';
+              }}
             />
+            {inputVal && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-white rounded-full transition"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
         </form>
 

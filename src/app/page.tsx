@@ -81,7 +81,13 @@ function MainAppShell() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0b0e] text-white">
+    <div className="flex h-screen w-screen overflow-hidden text-white relative" style={{ background: '#09090d' }}>
+      {/* Ambient rose glow — extremely subtle, top-center */}
+      <div
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[200px] rounded-full opacity-[0.07] blur-3xl"
+        style={{ background: 'radial-gradient(ellipse, #ff2d55 0%, transparent 70%)' }}
+        aria-hidden="true"
+      />
       {/* App Loader & Screen Transitions */}
       <AppLoader />
 
@@ -89,7 +95,7 @@ function MainAppShell() {
       <Sidebar />
 
       {/* Main View Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#0e0e13]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden" style={{ background: 'linear-gradient(135deg, #0d0d12 0%, #0a0a0f 100%)' }}>
         <Header />
 
         {/* Scrollable View Content with clean flex boundaries */}

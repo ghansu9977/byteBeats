@@ -71,25 +71,28 @@ export default function Sidebar() {
 
       {/* Responsive Sidebar Drawer */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 w-64 bg-[#141419] border-r border-white/5 flex flex-col h-full select-none flex-shrink-0 z-50 transition-transform duration-300 ease-out ${
-          isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+        className={`fixed lg:static inset-y-0 left-0 w-64 flex flex-col h-full select-none flex-shrink-0 z-50 transition-transform duration-300 ease-out ${
+          isMobileMenuOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full lg:translate-x-0'
         }`}
+        style={{ background: 'linear-gradient(180deg, #131318 0%, #0f0f14 100%)', borderRight: '1px solid rgba(255,255,255,0.06)' }}
       >
         {/* Brand Header */}
-        <div className="px-6 py-6 flex items-center justify-between group">
+        <div className="px-5 py-5 flex items-center justify-between">
           <div
             onClick={() => setCurrentView('home')}
-            className="flex items-center gap-3 cursor-pointer"
+            className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-rose-600 flex items-center justify-center shadow-lg shadow-rose-600/30 group-hover:scale-105 transition-transform">
-              <Music4 size={22} className="text-white" />
+            <div className="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 via-rose-600 to-pink-700 flex items-center justify-center shadow-lg group-hover:shadow-rose-600/50 transition-all duration-300 group-hover:scale-105">
+              <Music4 size={20} className="text-white drop-shadow" />
+              {/* subtle pulse ring on hover */}
+              <span className="absolute inset-0 rounded-2xl ring-0 group-hover:ring-2 ring-rose-500/40 transition-all duration-300" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-1.5">
+              <h1 className="text-lg font-black tracking-tight text-white leading-tight">
                 Byte<span className="text-rose-500">Beats</span>
               </h1>
-              <p className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <p className="text-[9px] text-gray-500 uppercase tracking-widest font-bold flex items-center gap-1 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
                 Direct Stream
               </p>
             </div>
@@ -118,8 +121,8 @@ export default function Sidebar() {
                       onClick={() => setCurrentView(item.id)}
                       className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all ${
                         isActive
-                          ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
-                          : 'text-gray-400 hover:text-white hover:bg-white/5'
+                          ? 'bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md shadow-rose-600/30'
+                          : 'text-gray-400 hover:text-white hover:bg-white/[0.06]'
                       }`}
                     >
                       <Icon size={18} />
@@ -133,8 +136,8 @@ export default function Sidebar() {
 
           {/* Your Library */}
           <div>
-            <div className="px-3 pb-2 flex items-center justify-between text-xs font-semibold text-gray-400 uppercase tracking-wider">
-              <span>Your Library</span>
+            <div className="px-3 pb-2.5 flex items-center justify-between">
+              <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Your Library</span>
             </div>
 
             <ul className="space-y-1">
@@ -147,19 +150,19 @@ export default function Sidebar() {
                       onClick={() => setCurrentView(item.id)}
                       className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all ${
                         isActive
-                          ? 'bg-rose-600/15 text-rose-400 border border-rose-500/30'
-                          : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+                          ? 'bg-rose-500/10 text-rose-400 border border-rose-500/25 shadow-sm'
+                          : 'text-gray-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
                       }`}
                     >
                       <div className="flex items-center gap-3.5">
                         <Icon size={18} />
                         <span>{item.label}</span>
                       </div>
-                      {item.badge !== undefined && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-mono">
-                          {item.badge}
-                        </span>
-                      )}
+                        {item.badge !== undefined && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.08] text-gray-400 font-mono border border-white/5">
+                            {item.badge}
+                          </span>
+                        )}
                     </button>
                   </li>
                 );
@@ -172,9 +175,9 @@ export default function Sidebar() {
                 setCreatePlaylistOpen(true);
                 setMobileMenuOpen(false);
               }}
-              className="w-full mt-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-gray-300 hover:text-white border border-dashed border-white/20 hover:border-rose-500/50 hover:bg-rose-500/5 transition-all"
+              className="w-full mt-2 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-gray-400 hover:text-rose-300 border border-dashed border-white/10 hover:border-rose-500/40 hover:bg-rose-500/5 transition-all group"
             >
-              <Plus size={16} className="text-rose-500" />
+              <Plus size={16} className="text-rose-500 group-hover:rotate-90 transition-transform duration-200" />
               <span>Create Playlist</span>
             </button>
           </div>
@@ -223,23 +226,23 @@ export default function Sidebar() {
         </div>
 
         {/* Direct Flow User Badge (No login needed!) */}
-        <div className="p-4 border-t border-white/5 bg-[#101015]">
+        <div className="p-4 border-t border-white/[0.06]" style={{ background: 'linear-gradient(to top, #0d0d12, transparent)' }}>
           <div
             onClick={() => setCurrentView('profile')}
-            className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition group"
+            className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/[0.05] cursor-pointer transition group border border-transparent hover:border-white/5"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={userProfile.avatar}
               alt={userProfile.name}
-              className="w-10 h-10 rounded-full object-cover border border-white/10 group-hover:border-rose-500/50 transition"
+              className="w-9 h-9 rounded-full object-cover border-2 border-white/10 group-hover:border-rose-500/40 transition"
             />
             <div className="flex-1 min-w-0">
-              <h5 className="text-xs font-semibold text-white truncate group-hover:text-rose-400 transition">
+              <h5 className="text-xs font-bold text-white truncate group-hover:text-rose-300 transition leading-tight">
                 {userProfile.name}
               </h5>
-              <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                <Sparkles size={10} className="text-amber-400" />
+              <p className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
+                <Sparkles size={9} className="text-amber-400" />
                 Direct Access
               </p>
             </div>
@@ -248,10 +251,10 @@ export default function Sidebar() {
                 e.stopPropagation();
                 setCurrentView('profile');
               }}
-              className="text-gray-400 hover:text-white p-1"
+              className="text-gray-500 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition"
               title="Settings"
             >
-              <Settings size={16} />
+              <Settings size={15} />
             </button>
           </div>
         </div>

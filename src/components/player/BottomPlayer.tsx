@@ -92,7 +92,12 @@ export default function BottomPlayer() {
   const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
   return (
-    <div className="fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2.5 right-2.5 lg:left-0 lg:right-0 h-14 sm:h-16 lg:h-20 bg-[#161622]/95 lg:bg-[#121217]/95 backdrop-blur-2xl border border-white/10 lg:border-t lg:border-x-0 lg:border-b-0 lg:border-white/5 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 select-none shadow-2xl transition-all duration-300">
+    <div className="fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2.5 right-2.5 lg:left-0 lg:right-0 h-14 sm:h-16 lg:h-20 backdrop-blur-2xl border border-white/[0.08] lg:border-t lg:border-x-0 lg:border-b-0 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 select-none transition-all duration-300"
+      style={{
+        background: 'linear-gradient(135deg, rgba(20,20,28,0.97) 0%, rgba(16,16,22,0.98) 100%)',
+        boxShadow: '0 -1px 0 rgba(255,255,255,0.05), 0 8px 40px rgba(0,0,0,0.6), 0 0 60px rgba(255,45,85,0.04)',
+      }}
+    >
       {/* Toast playback restriction notification if track cannot be streamed */}
       {playbackAlert && (
         <div className="absolute -top-12 left-0 right-0 md:left-auto md:right-6 bg-[#1f1620]/95 border border-amber-500/40 text-amber-200 text-xs px-3.5 py-2 rounded-xl shadow-2xl flex items-center gap-2 z-50 animate-fade-in">
