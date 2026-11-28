@@ -122,49 +122,57 @@ export async function GET(request: Request) {
     }
   } catch {}
 
-  // 3. Piped Public API Fallback if YouTube web scrape yielded no items
+  // 3. Resilient Invidious / Piped Fallback if direct YouTube scrape yielded no items
   if (ytSongs.length === 0) {
-    try {
-      const pipedUrl = `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(q + ' song')}&filter=videos`;
-      const pController = new AbortController();
-      const pTimeout = setTimeout(() => pController.abort(), 2500);
+    const fallbackEndpoints = [
+      `https://inv.tux.pizza/api/v1/search?q=${encodeURIComponent(q + ' song')}&type=video`,
+      `https://vid.priv.au/api/v1/search?q=${encodeURIComponent(q + ' song')}&type=video`,
+    ];
 
-      const pRes = await fetch(pipedUrl, { signal: pController.signal });
-      clearTimeout(pTimeout);
+    for (const endpoint of fallbackEndpoints) {
+      if (ytSongs.length > 0) break;
+      try {
+        const pController = new AbortController();
+        const pTimeout = setTimeout(() => pController.abort(), 2800);
 
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        const items = pData?.items || [];
-        for (const item of items) {
-          const videoId = item.url ? item.url.replace('/watch?v=', '') : null;
-          if (videoId && item.title) {
-            const durationSec = item.duration || 210;
-            const mins = Math.floor(durationSec / 60);
-            const secs = durationSec % 60;
-            const durationFormatted = `${mins}:${secs.toString().padStart(2, '0')}`;
+        const pRes = await fetch(endpoint, { signal: pController.signal });
+        clearTimeout(pTimeout);
 
-            if (
-              !localResults.some((l) => l.youtubeId === videoId) &&
-              !ytSongs.some((y) => y.youtubeId === videoId)
-            ) {
-              ytSongs.push({
-                id: `yt-piped-${videoId}`,
-                title: item.title,
-                artist: item.uploaderName || 'Trending Artist',
-                album: 'YouTube Stream',
-                duration: durationSec,
-                durationFormatted,
-                cover: item.thumbnail || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
-                youtubeId: videoId,
-                genre: 'Streaming',
-                releaseYear: 2024,
-              });
+        if (pRes.ok) {
+          const items = await pRes.json();
+          if (Array.isArray(items)) {
+            for (const item of items) {
+              const videoId = item.videoId;
+              if (videoId && item.title) {
+                const durationSec = item.lengthSeconds || 210;
+                const mins = Math.floor(durationSec / 60);
+                const secs = durationSec % 60;
+                const durationFormatted = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+                if (
+                  !localResults.some((l) => l.youtubeId === videoId) &&
+                  !ytSongs.some((y) => y.youtubeId === videoId)
+                ) {
+                  ytSongs.push({
+                    id: `yt-live-${videoId}`,
+                    title: item.title.slice(0, 75),
+                    artist: (item.author || 'Featured Artist').replace(/ - Topic$/, ''),
+                    album: 'Streaming Live',
+                    duration: durationSec,
+                    durationFormatted,
+                    cover: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+                    youtubeId: videoId,
+                    genre: 'Streaming',
+                    releaseYear: 2024,
+                  });
+                }
+              }
+              if (ytSongs.length >= 10) break;
             }
           }
-          if (ytSongs.length >= 10) break;
         }
-      }
-    } catch {}
+      } catch {}
+    }
   }
 
   // Combine local matches + live YouTube results

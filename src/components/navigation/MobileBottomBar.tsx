@@ -51,7 +51,7 @@ export default function MobileBottomBar() {
   return (
     <nav
       aria-label="Mobile Navigation Bar"
-      className="fixed bottom-0 left-0 right-0 h-16 bg-[#0e0e14]/95 backdrop-blur-2xl border-t border-white/10 flex items-center justify-around z-50 lg:hidden px-2 select-none shadow-[0_-10px_35px_rgba(0,0,0,0.8)]"
+      className="fixed bottom-0 left-0 right-0 h-[calc(64px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[#0e0e14]/95 backdrop-blur-2xl border-t border-white/10 flex items-center justify-around z-50 lg:hidden px-2 select-none shadow-[0_-10px_35px_rgba(0,0,0,0.8)]"
     >
       {navItems.map((item) => {
         const Icon = item.icon;

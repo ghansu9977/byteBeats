@@ -11,7 +11,20 @@ export default function AlbumView() {
   const { isSongLiked, toggleLikeSong } = useMusic();
 
   const activeSong = currentSong || CURATED_SONGS[0];
-  const albumSongs = CURATED_SONGS.slice(0, 8);
+  const albumSongs = React.useMemo(() => {
+    const matchingAlbum = CURATED_SONGS.filter(
+      (s) => s.album.toLowerCase() === activeSong.album.toLowerCase()
+    );
+    if (matchingAlbum.length >= 2) return matchingAlbum;
+    const primaryArtist = activeSong.artist.split(',')[0].trim().toLowerCase();
+    const sameArtist = CURATED_SONGS.filter(
+      (s) =>
+        s.artist.toLowerCase().includes(primaryArtist) &&
+        !matchingAlbum.some((m) => m.id === s.id)
+    );
+    const combined = [...matchingAlbum, ...sameArtist];
+    return combined.length > 0 ? combined.slice(0, 8) : [activeSong];
+  }, [activeSong]);
 
   const handlePlayAll = () => {
     if (albumSongs.length > 0) {
@@ -52,7 +65,7 @@ export default function AlbumView() {
               <span>Play All</span>
             </button>
             <button
-              onClick={() => toggleLikeSong(activeSong.id)}
+              onClick={() => toggleLikeSong(activeSong.id, activeSong)}
               className={`p-3 rounded-full border border-white/10 transition ${
                 isSongLiked(activeSong.id) ? 'text-rose-500 bg-rose-500/10 border-rose-500/30' : 'text-gray-400 hover:text-white'
               }`}
@@ -115,7 +128,7 @@ export default function AlbumView() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleLikeSong(song.id);
+                      toggleLikeSong(song.id, song);
                     }}
                     className={`p-1 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 hover:text-white'}`}
                   >

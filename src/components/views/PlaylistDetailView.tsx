@@ -103,11 +103,32 @@ export default function PlaylistDetailView() {
         </div>
 
         {playlist.songs.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 flex flex-col items-center justify-center">
-            <Music size={32} className="mb-2 opacity-30" />
-            <p className="text-sm">This playlist has no songs yet.</p>
-            <p className="text-xs text-gray-600 mt-1">Browse trending songs or search to add music!</p>
-          </div>
+          playlist.youtubePlaylistId ? (
+            <div className="p-8 text-center text-gray-400 flex flex-col items-center justify-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-red-600/20 text-red-400 flex items-center justify-center">
+                <Play size={24} fill="currentColor" className="ml-0.5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-white">Continuous YouTube Streaming Playlist</p>
+                <p className="text-xs text-gray-400 mt-1 max-w-md mx-auto">
+                  This YouTube playlist streams seamlessly with automatic continuous autoplay directly via the YouTube engine.
+                </p>
+              </div>
+              <button
+                onClick={handlePlayAll}
+                className="mt-2 flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-full shadow-lg shadow-rose-600/30 transition-transform active:scale-95"
+              >
+                <Play size={14} fill="currentColor" />
+                <span>Start Streaming Playlist Now</span>
+              </button>
+            </div>
+          ) : (
+            <div className="p-8 text-center text-gray-500 flex flex-col items-center justify-center">
+              <Music size={32} className="mb-2 opacity-30" />
+              <p className="text-sm">This playlist has no songs yet.</p>
+              <p className="text-xs text-gray-600 mt-1">Browse trending songs or search to add music!</p>
+            </div>
+          )
         ) : (
           <div className="divide-y divide-white/5">
             {playlist.songs.map((song, idx) => {
@@ -156,7 +177,7 @@ export default function PlaylistDetailView() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleLikeSong(song.id);
+                        toggleLikeSong(song.id, song);
                       }}
                       className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 hover:text-white'}`}
                     >

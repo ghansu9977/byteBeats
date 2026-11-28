@@ -66,7 +66,7 @@ export default function QueueDrawer() {
                 }`}
               >
                 <div
-                  onClick={() => playSong(song)}
+                  onClick={() => playSong(song, undefined, true)}
                   className="relative w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -76,7 +76,7 @@ export default function QueueDrawer() {
                   </div>
                 </div>
 
-                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => playSong(song)}>
+                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => playSong(song, undefined, true)}>
                   <p className={`text-xs font-semibold truncate ${isCurrent ? 'text-rose-400' : 'text-white'}`}>
                     {song.title}
                   </p>

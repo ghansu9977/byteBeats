@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { useRain } from '@/context/RainContext';
 import { useFocus } from '@/context/FocusContext';
-import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X, Timer, Sparkles, Moon } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X, Timer, Sparkles, Moon, Smartphone } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -15,6 +15,7 @@ export default function Header() {
     searchQuery,
     setSearchQuery,
     setDirectYTOpen,
+    setDownloadAppOpen,
     userProfile,
   } = useMusic();
 
@@ -159,6 +160,15 @@ export default function Header() {
             >
               <CloudRain size={13} className={isRainActive ? 'animate-bounce text-cyan-300' : ''} />
               <span>{isRainActive ? 'Rain ON' : 'Rain'}</span>
+            </button>
+
+            {/* Download Android App Button (Mobile) */}
+            <button
+              onClick={() => setDownloadAppOpen(true)}
+              className="p-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 active:scale-90 transition"
+              title="Download Android App (.APK)"
+            >
+              <Smartphone size={15} />
             </button>
 
             {/* YouTube Link / Playlist Button */}
@@ -314,6 +324,16 @@ export default function Header() {
             >
               {isRainActive ? 'ON' : 'OFF'}
             </span>
+          </button>
+
+          {/* Download Android App Button (Desktop) */}
+          <button
+            onClick={() => setDownloadAppOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95 shadow-sm shadow-emerald-500/10"
+            title="Download Android App (.APK)"
+          >
+            <Smartphone size={14} />
+            <span>App APK</span>
           </button>
 
           {/* Play YouTube Link / Playlist Button */}

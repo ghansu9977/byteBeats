@@ -184,9 +184,12 @@ export default function ProfileView() {
         <div className="bg-[#141419] border border-white/5 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-semibold text-white">Streaming Bitrate</h4>
-              <p className="text-xs text-gray-400">Higher bitrates deliver richer sound depth via YouTube streams</p>
+              <h4 className="text-sm font-semibold text-white">Streaming Bitrate Preference</h4>
+              <p className="text-xs text-gray-400">Adaptive HD streaming via YouTube DASH engine ensures maximum fidelity without stuttering</p>
             </div>
+            <span className="hidden sm:inline-block px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Adaptive High-Res
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             {audioQualities.map((quality) => (
@@ -210,8 +213,8 @@ export default function ProfileView() {
         <div className="bg-[#141419] border border-white/5 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-semibold text-white">Equalizer Sound Profile</h4>
-              <p className="text-xs text-gray-400">Tailor the acoustic frequencies for your headphones or speakers</p>
+              <h4 className="text-sm font-semibold text-white">Soundscape & Ambiance DSP Profile</h4>
+              <p className="text-xs text-gray-400">Acoustic EQ filters applied to Rain, White Noise, and Focus generator engines</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5 pt-2">

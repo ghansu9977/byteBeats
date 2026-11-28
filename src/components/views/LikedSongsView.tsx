@@ -7,10 +7,8 @@ import { CURATED_SONGS } from '@/data/mockData';
 import { Heart, Play, Clock, Sparkles } from 'lucide-react';
 
 export default function LikedSongsView() {
-  const { likedSongIds, toggleLikeSong, isSongLiked, allSongs } = useMusic();
+  const { likedSongs, toggleLikeSong, isSongLiked } = useMusic();
   const { playSong, currentSong, isPlaying } = usePlayer();
-
-  const likedSongs = allSongs.filter((s) => likedSongIds.includes(s.id));
 
   const handlePlayAll = () => {
     if (likedSongs.length > 0) {

@@ -16,7 +16,8 @@ interface MusicContextType {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   likedSongIds: string[];
-  toggleLikeSong: (songId: string) => void;
+  likedSongs: Song[];
+  toggleLikeSong: (songId: string, songObj?: Song) => void;
   isSongLiked: (songId: string) => boolean;
   playlists: Playlist[];
   createPlaylist: (title: string, description?: string, cover?: string) => Playlist;
@@ -34,6 +35,18 @@ interface MusicContextType {
   setDirectYTOpen: (open: boolean) => void;
   isMobileMenuOpen: boolean;
   setMobileMenuOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
+  isLyricsOpen: boolean;
+  setLyricsOpen: (open: boolean) => void;
+  isVinylVisualizerOpen: boolean;
+  setVinylVisualizerOpen: (open: boolean) => void;
+  isListenTogetherOpen: boolean;
+  setListenTogetherOpen: (open: boolean) => void;
+  isShareStoryOpen: boolean;
+  setShareStoryOpen: (open: boolean) => void;
+  isShortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
+  isDownloadAppOpen: boolean;
+  setDownloadAppOpen: (open: boolean) => void;
   navigateBack: () => void;
   canNavigateBack: boolean;
   allSongs: Song[];
@@ -61,18 +74,28 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [isMobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   const [likedSongIds, setLikedSongIds] = useState<string[]>(['song-satranga', 'song-heeriye', 'song-apna-bana-le']);
+  const [likedSongEntities, setLikedSongEntities] = useState<Record<string, Song>>({});
   const [playlists, setPlaylists] = useState<Playlist[]>(INITIAL_PLAYLISTS);
   const [history, setHistory] = useState<Song[]>([CURATED_SONGS[0], CURATED_SONGS[1]]);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_PROFILE);
 
   const [isCreatePlaylistOpen, setCreatePlaylistOpen] = useState<boolean>(false);
   const [isDirectYTOpen, setDirectYTOpen] = useState<boolean>(false);
+  const [isLyricsOpen, setLyricsOpen] = useState<boolean>(false);
+  const [isVinylVisualizerOpen, setVinylVisualizerOpen] = useState<boolean>(false);
+  const [isListenTogetherOpen, setListenTogetherOpen] = useState<boolean>(false);
+  const [isShareStoryOpen, setShareStoryOpen] = useState<boolean>(false);
+  const [isShortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [isDownloadAppOpen, setDownloadAppOpen] = useState<boolean>(false);
 
   // Load from localStorage on mount (Direct flow, no login needed!)
   useEffect(() => {
     try {
       const savedLikes = localStorage.getItem('bytebeats_liked_songs');
       if (savedLikes) setLikedSongIds(JSON.parse(savedLikes));
+
+      const savedEntities = localStorage.getItem('bytebeats_liked_entities');
+      if (savedEntities) setLikedSongEntities(JSON.parse(savedEntities));
 
       const savedPlaylists = localStorage.getItem('bytebeats_playlists');
       if (savedPlaylists) {
@@ -106,6 +129,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
+      localStorage.setItem('bytebeats_liked_entities', JSON.stringify(likedSongEntities));
+    } catch (e) {}
+  }, [likedSongEntities]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem('bytebeats_playlists', JSON.stringify(playlists));
     } catch (e) {}
   }, [playlists]);
@@ -122,14 +151,51 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {}
   }, [userProfile]);
 
+  // Support Browser & Android physical Back / Forward buttons via popstate
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    try {
+      if (!window.history.state || !window.history.state.view) {
+        window.history.replaceState({ view: 'home' }, '', '');
+      }
+    } catch (e) {}
+
+    const handlePopState = (e: PopStateEvent) => {
+      const targetView: ViewType = e.state?.view || 'home';
+      setCurrentViewState(targetView);
+      setViewHistory((prev) => {
+        if (prev.length > 1) {
+          const updated = [...prev];
+          updated.pop();
+          return updated;
+        }
+        return [targetView];
+      });
+      setMobileMenuOpen(false);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const setCurrentView = (view: ViewType) => {
+    if (view === currentView) return;
     setCurrentViewState(view);
     setViewHistory((prev) => [...prev, view]);
     setMobileMenuOpen(false); // Close mobile drawer when route changes
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ view }, '', '');
+      } catch (e) {}
+    }
   };
 
   const navigateBack = () => {
-    if (viewHistory.length > 1) {
+    if (typeof window !== 'undefined' && viewHistory.length > 1) {
+      window.history.back();
+    } else if (viewHistory.length > 1) {
       const newHist = [...viewHistory];
       newHist.pop(); // remove current
       const prevView = newHist[newHist.length - 1];
@@ -138,7 +204,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleLikeSong = (songId: string) => {
+  const toggleLikeSong = (songId: string, songObj?: Song) => {
     setLikedSongIds((prev) => {
       if (prev.includes(songId)) {
         return prev.filter((id) => id !== songId);
@@ -146,11 +212,24 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return [...prev, songId];
       }
     });
+
+    if (songObj) {
+      setLikedSongEntities((prev) => ({
+        ...prev,
+        [songId]: songObj,
+      }));
+    }
   };
 
   const isSongLiked = (songId: string) => {
     return likedSongIds.includes(songId);
   };
+
+  const likedSongs = React.useMemo(() => {
+    return likedSongIds
+      .map((id) => likedSongEntities[id] || CURATED_SONGS.find((s) => s.id === id))
+      .filter(Boolean) as Song[];
+  }, [likedSongIds, likedSongEntities]);
 
   const createPlaylist = (title: string, description?: string, cover?: string) => {
     const newPlaylist: Playlist = {
@@ -261,6 +340,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         searchQuery,
         setSearchQuery,
         likedSongIds,
+        likedSongs,
         toggleLikeSong,
         isSongLiked,
         playlists,
@@ -279,6 +359,18 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setDirectYTOpen,
         isMobileMenuOpen,
         setMobileMenuOpen,
+        isLyricsOpen,
+        setLyricsOpen,
+        isVinylVisualizerOpen,
+        setVinylVisualizerOpen,
+        isListenTogetherOpen,
+        setListenTogetherOpen,
+        isShareStoryOpen,
+        setShareStoryOpen,
+        isShortcutsOpen,
+        setShortcutsOpen,
+        isDownloadAppOpen,
+        setDownloadAppOpen,
         navigateBack,
         canNavigateBack: viewHistory.length > 1,
         allSongs: CURATED_SONGS,

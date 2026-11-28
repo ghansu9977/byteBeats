@@ -23,13 +23,48 @@ const POPULAR_SEARCH_TAGS = [
 ];
 
 export default function SearchView() {
-  const { searchQuery, setSearchQuery, isSongLiked, toggleLikeSong } = useMusic();
+  const {
+    searchQuery,
+    setSearchQuery,
+    isSongLiked,
+    toggleLikeSong,
+    allArtists,
+    setSelectedArtistId,
+    setCurrentView,
+  } = useMusic();
   const { playSong, currentSong, isPlaying } = usePlayer();
 
   const [activeTab, setActiveTab] = useState<'all' | 'songs' | 'artists' | 'albums'>('all');
   const [liveResults, setLiveResults] = useState<Song[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchLimit, setSearchLimit] = useState<number>(10);
+
+  // Filter artists
+  const matchingArtists = useMemo(() => {
+    if (!searchQuery.trim()) return allArtists.slice(0, 8);
+    const q = searchQuery.toLowerCase().trim();
+    return allArtists.filter(
+      (a) => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)
+    );
+  }, [searchQuery, allArtists]);
+
+  // Group & filter albums
+  const matchingAlbums = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    const map = new Map<string, { album: string; artist: string; cover: string; songs: Song[] }>();
+    CURATED_SONGS.forEach((s) => {
+      if (!map.has(s.album)) {
+        map.set(s.album, { album: s.album, artist: s.artist, cover: s.cover, songs: [] });
+      }
+      map.get(s.album)!.songs.push(s);
+    });
+    const albums = Array.from(map.values());
+    if (!q) return albums.slice(0, 8);
+    return albums.filter(
+      (a) =>
+        a.album.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
 
   // Filter local songs
   const localMatches = useMemo(() => {
@@ -199,8 +234,95 @@ export default function SearchView() {
         </div>
       )}
 
-      {/* Main Results Grid */}
-      {allResults.length > 0 && (
+      {/* Artists Tab Content */}
+      {activeTab === 'artists' && (
+        <div className="space-y-4">
+          <h3 className="text-base font-bold text-white">Matching Artists ({matchingArtists.length})</h3>
+          {matchingArtists.length === 0 ? (
+            <p className="text-xs text-gray-400">No artists matching &quot;{searchQuery}&quot;</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {matchingArtists.map((artist) => (
+                <div
+                  key={artist.id}
+                  onClick={() => {
+                    setSelectedArtistId(artist.id);
+                    setCurrentView('artist');
+                  }}
+                  className="group bg-[#15151d] hover:bg-[#1e1e29] border border-white/5 hover:border-rose-500/40 p-4 rounded-3xl flex flex-col items-center text-center cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 relative"
+                >
+                  <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden mb-3 border-2 border-white/10 group-hover:border-rose-500/60 shadow-xl group-hover:scale-105 transition-transform duration-300 bg-[#222]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (artist.popularSongs.length > 0) {
+                          playSong(artist.popularSongs[0], artist.popularSongs);
+                        }
+                      }}
+                      className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition shadow-lg"
+                      title={`Play Top Songs by ${artist.name}`}
+                    >
+                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/50 hover:scale-110 active:scale-95 transition">
+                        <Play size={16} fill="currentColor" className="ml-0.5" />
+                      </div>
+                    </button>
+                  </div>
+                  <h4 className="text-sm font-bold text-white truncate group-hover:text-rose-400 transition">
+                    {artist.name}
+                  </h4>
+                  <p className="text-[11px] text-gray-400 truncate mt-0.5">{artist.role}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Albums Tab Content */}
+      {activeTab === 'albums' && (
+        <div className="space-y-4">
+          <h3 className="text-base font-bold text-white">Matching Albums ({matchingAlbums.length})</h3>
+          {matchingAlbums.length === 0 ? (
+            <p className="text-xs text-gray-400">No albums matching &quot;{searchQuery}&quot;</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {matchingAlbums.map((album) => (
+                <div
+                  key={album.album}
+                  onClick={() => {
+                    if (album.songs.length > 0) {
+                      playSong(album.songs[0], album.songs);
+                    }
+                  }}
+                  className="group bg-[#15151c] hover:bg-[#1e1e27] border border-white/5 hover:border-white/10 p-3 rounded-2xl cursor-pointer shadow-md transition"
+                >
+                  <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-2.5 bg-[#242430]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={album.cover} alt={album.album} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/40">
+                        <Play size={16} fill="currentColor" className="ml-0.5" />
+                      </div>
+                    </div>
+                  </div>
+                  <h4 className="text-xs font-semibold text-white truncate group-hover:text-rose-400 transition">
+                    {album.album}
+                  </h4>
+                  <p className="text-[11px] text-gray-400 truncate mt-0.5">{album.artist}</p>
+                  <span className="text-[10px] text-rose-500/80 font-mono mt-1 inline-block">
+                    {album.songs.length} Tracks
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main Results Grid (for 'all' or 'songs' tab) */}
+      {(activeTab === 'all' || activeTab === 'songs') && allResults.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Top Result Card */}
           <div className="lg:col-span-5 space-y-3">
@@ -277,7 +399,7 @@ export default function SearchView() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleLikeSong(song.id);
+                        toggleLikeSong(song.id, song);
                       }}
                       className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 hover:text-white'}`}
                       title={isLiked ? 'Liked' : 'Like'}
@@ -352,7 +474,7 @@ export default function SearchView() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleLikeSong(song.id);
+                      toggleLikeSong(song.id, song);
                     }}
                     className={`absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-md transition ${
                       isLiked ? 'text-rose-500' : 'text-white/70 opacity-0 group-hover:opacity-100 hover:text-white'

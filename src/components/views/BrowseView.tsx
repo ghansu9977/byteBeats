@@ -141,7 +141,7 @@ export default function BrowseView() {
                 <span className="text-xs text-gray-500 font-mono">{song.durationFormatted}</span>
 
                 <button
-                  onClick={() => toggleLikeSong(song.id)}
+                  onClick={() => toggleLikeSong(song.id, song)}
                   className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 hover:text-white'}`}
                 >
                   <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />

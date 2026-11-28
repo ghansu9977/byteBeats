@@ -15,6 +15,13 @@ import QueueDrawer from '@/components/player/QueueDrawer';
 import CreatePlaylistModal from '@/components/modals/CreatePlaylistModal';
 import DirectYouTubeModal from '@/components/modals/DirectYouTubeModal';
 import FocusSleepModal from '@/components/modals/FocusSleepModal';
+import LyricsModal from '@/components/modals/LyricsModal';
+import VinylVisualizerModal from '@/components/modals/VinylVisualizerModal';
+import ListenTogetherModal from '@/components/modals/ListenTogetherModal';
+import ShareStoryModal from '@/components/modals/ShareStoryModal';
+import KeyboardShortcutsModal from '@/components/modals/KeyboardShortcutsModal';
+import DownloadAppModal from '@/components/modals/DownloadAppModal';
+import KeyboardShortcutsListener from '@/components/navigation/KeyboardShortcutsListener';
 import AppLoader from '@/components/ui/AppLoader';
 
 import HomeView from '@/components/views/HomeView';
@@ -110,6 +117,15 @@ function MainAppShell() {
       <CreatePlaylistModal />
       <DirectYouTubeModal />
       <FocusSleepModal />
+      <LyricsModal />
+      <VinylVisualizerModal />
+      <ListenTogetherModal />
+      <ShareStoryModal />
+      <KeyboardShortcutsModal />
+      <DownloadAppModal />
+
+      {/* Global Desktop Keyboard Shortcuts Listener */}
+      <KeyboardShortcutsListener />
 
       {/* Atmospheric Rain & Lightning Canvas Overlay */}
       <RainCanvas />

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
 import { CURATED_SONGS } from '@/data/mockData';
@@ -10,6 +10,9 @@ import {
   Flame,
   Disc3,
   Sparkles,
+  TrendingUp,
+  Clock,
+  Radio,
 } from 'lucide-react';
 import { Song, Playlist } from '@/types/music';
 
@@ -24,12 +27,36 @@ export default function HomeView() {
     playlists,
     setSelectedPlaylistId,
     likedSongIds,
-    allSongs,
+    likedSongs,
   } = useMusic();
 
   const [activeTab, setActiveTab] = useState<HomeCategoryTab>('trending');
   const [visibleCount, setVisibleCount] = useState<number>(10);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [dailyTop25, setDailyTop25] = useState<Song[]>([]);
+  const [isDailyLoading, setIsDailyLoading] = useState<boolean>(true);
+
+  // Fetch Daily Trending Top 25 songs
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/trending-daily')
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data?.results && Array.isArray(data.results) && data.results.length > 0) {
+          setDailyTop25(data.results);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load daily top 25:', err);
+      })
+      .finally(() => {
+        if (isMounted) setIsDailyLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -130,9 +157,8 @@ export default function HomeView() {
           {/* Liked Songs Quick Pill */}
           <button
             onClick={() => {
-              const likedList = allSongs.filter((s) => likedSongIds.includes(s.id));
-              if (likedList.length > 0) {
-                playSong(likedList[0], likedList);
+              if (likedSongs.length > 0) {
+                playSong(likedSongs[0], likedSongs);
                 showToast('Playing Liked Songs ❤️');
               } else {
                 setCurrentView('liked');
@@ -152,6 +178,227 @@ export default function HomeView() {
             <Play size={13} fill="currentColor" />
             <span>Play All</span>
           </button>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          AI MOOD & VIBE SELECTOR (1-Click Personalized Radio Mixes)
+         ========================================================================= */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="p-1 rounded-md bg-rose-500/20 text-rose-400">
+              <Sparkles size={14} />
+            </span>
+            <h3 className="text-sm font-bold text-white tracking-tight">AI Mood & Vibe Selector</h3>
+            <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/10 text-rose-300">
+              1-Click Continuous Mix
+            </span>
+          </div>
+          <span className="text-[11px] text-gray-500 hidden sm:inline">Tap any vibe to start instant streaming</span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {[
+            {
+              id: 'broken',
+              name: 'Dil Toota 💔',
+              subtitle: 'Arijit & Sad Acoustic Hits',
+              gradient: 'from-blue-950/80 via-[#181326] to-[#12121c] hover:border-blue-500/40',
+              accent: 'text-blue-400',
+              filter: (s: Song) => s.mood?.includes('Sad') || s.title.toLowerCase().includes('satranga') || s.artist.toLowerCase().includes('arijit'),
+            },
+            {
+              id: 'rain',
+              name: 'Chai & Baarish 🌧️',
+              subtitle: 'Lo-Fi Hindi & Midnight Chill',
+              gradient: 'from-teal-950/80 via-[#132022] to-[#12121c] hover:border-teal-500/40',
+              accent: 'text-teal-400',
+              filter: (s: Song) => s.mood?.includes('Chill') || s.genre === 'Lo-Fi' || s.mood?.includes('Romantic'),
+            },
+            {
+              id: 'drive',
+              name: 'Night Drive 🚗',
+              subtitle: 'Punjabi Bangers & 808 Bass',
+              gradient: 'from-amber-950/80 via-[#231a14] to-[#12121c] hover:border-amber-500/40',
+              accent: 'text-amber-400',
+              filter: (s: Song) => s.genre === 'Punjabi' || s.title.toLowerCase().includes('dawgs') || s.mood?.includes('Party'),
+            },
+            {
+              id: 'gym',
+              name: 'Gym Beast 🏋️',
+              subtitle: 'High Energy Workout Heat',
+              gradient: 'from-rose-950/80 via-[#25131a] to-[#12121c] hover:border-rose-500/40',
+              accent: 'text-rose-400',
+              filter: (s: Song) => s.mood?.includes('Workout') || s.mood?.includes('Party') || s.genre === 'Indie',
+            },
+            {
+              id: 'party',
+              name: 'Party Blast 💃',
+              subtitle: 'Bollywood Club Blockbusters',
+              gradient: 'from-purple-950/80 via-[#22132a] to-[#12121c] hover:border-purple-500/40',
+              accent: 'text-purple-400',
+              filter: (s: Song) => s.genre === 'Bollywood' && (s.mood?.includes('Party') || s.releaseYear === 2024),
+            },
+          ].map((vibe) => (
+            <div
+              key={vibe.id}
+              onClick={() => {
+                const matching = CURATED_SONGS.filter(vibe.filter);
+                const list = matching.length > 0 ? matching : CURATED_SONGS;
+                playSong(list[0], list);
+                showToast(`Streaming ${vibe.name} Mix ✨`);
+              }}
+              className={`group p-3.5 rounded-2xl bg-gradient-to-br ${vibe.gradient} border border-white/5 cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 hover:scale-[1.02] flex flex-col justify-between relative overflow-hidden`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-bold text-white tracking-tight">{vibe.name}</span>
+                <div className="w-7 h-7 rounded-full bg-white/10 group-hover:bg-rose-600 text-white flex items-center justify-center transition shadow-md">
+                  <Play size={12} fill="currentColor" className="ml-0.5" />
+                </div>
+              </div>
+              <p className="text-[11px] text-gray-400 line-clamp-1">{vibe.subtitle}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* =========================================================================
+          🔥 DAILY TRENDING TOP 25 CAROUSEL / SHELF
+         ========================================================================= */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-rose-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-rose-600/30">
+              <Flame size={16} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-black text-white tracking-tight">
+                  Daily Trending Top 25
+                </h3>
+                <span className="px-2 py-0.5 text-[9px] font-extrabold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-full animate-pulse">
+                  Updated Today
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400">
+                Fresh viral hits trending across India & global charts today
+              </p>
+            </div>
+          </div>
+
+          {dailyTop25.length > 0 && (
+            <button
+              onClick={() => {
+                playSong(dailyTop25[0], dailyTop25);
+                showToast('Streaming Daily Top 25 Non-Stop 🔥');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-full shadow-lg shadow-rose-600/30 transition active:scale-95 flex-shrink-0"
+            >
+              <Play size={13} fill="currentColor" />
+              <span>Play All 25</span>
+            </button>
+          )}
+        </div>
+
+        {/* Horizontal Scrollable Carousel Cards */}
+        <div className="flex gap-3 overflow-x-auto pb-2 pt-1 custom-scrollbar -mx-2 px-2 scroll-smooth">
+          {(dailyTop25.length > 0 ? dailyTop25 : CURATED_SONGS.slice(0, 25)).map((song, index) => {
+            const isPlayingThis = currentSong?.id === song.id && isPlaying;
+            const isLiked = isSongLiked(song.id);
+            const rank = index + 1;
+
+            return (
+              <div
+                key={song.id}
+                onClick={() => {
+                  const targetList = dailyTop25.length > 0 ? dailyTop25 : CURATED_SONGS.slice(0, 25);
+                  playSong(song, targetList);
+                  showToast(`Playing #${rank} ${song.title}`);
+                }}
+                className="group relative flex-shrink-0 w-36 sm:w-44 p-2.5 sm:p-3 rounded-2xl bg-[#14141c]/90 hover:bg-[#1a1a24] border border-white/5 hover:border-white/15 cursor-pointer transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between select-none"
+              >
+                {/* Cover Art with Rank Badge */}
+                <div className="relative aspect-square w-full rounded-xl overflow-hidden mb-2.5 bg-[#20202a]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={song.cover}
+                    alt={song.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+
+                  {/* Rank Badge */}
+                  <div
+                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-black text-white shadow-md backdrop-blur-md ${
+                      rank === 1
+                        ? 'bg-amber-500 text-black'
+                        : rank === 2
+                        ? 'bg-slate-300 text-black'
+                        : rank === 3
+                        ? 'bg-amber-700 text-white'
+                        : 'bg-black/60 text-white'
+                    }`}
+                  >
+                    #{rank}
+                  </div>
+
+                  {/* Hover Play Circle or Live Equalizer */}
+                  <div
+                    className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity ${
+                      isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    {isPlayingThis ? (
+                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
+                        <div className="flex items-center gap-0.5">
+                          <span className="w-1 bg-white rounded-full animate-eq-1" />
+                          <span className="w-1 bg-white rounded-full animate-eq-2" />
+                          <span className="w-1 bg-white rounded-full animate-eq-3" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition">
+                        <Play size={18} fill="currentColor" className="ml-0.5" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Song Meta */}
+                <div className="space-y-0.5">
+                  <h4
+                    className={`text-xs font-bold truncate ${
+                      isPlayingThis ? 'text-rose-400' : 'text-white group-hover:text-rose-300'
+                    }`}
+                    title={song.title}
+                  >
+                    {song.title}
+                  </h4>
+                  <p className="text-[11px] text-gray-400 truncate" title={song.artist}>
+                    {song.artist}
+                  </p>
+                </div>
+
+                {/* Bottom Row: Duration & Like */}
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 text-[10px] text-gray-400">
+                  <span className="font-mono">{song.durationFormatted || '3:30'}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLikeSong(song.id, song);
+                      showToast(isLiked ? 'Removed from Liked' : 'Saved to Liked ❤️');
+                    }}
+                    className={`p-1 rounded-full hover:bg-white/10 transition ${
+                      isLiked ? 'text-rose-500' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

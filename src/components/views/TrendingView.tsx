@@ -1,25 +1,49 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CURATED_SONGS } from '@/data/mockData';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
-import { Play, Shuffle, Heart, Flame, Clock } from 'lucide-react';
+import { Play, Shuffle, Heart, Flame, Clock, Sparkles } from 'lucide-react';
+import { Song } from '@/types/music';
 
 export default function TrendingView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
   const { isSongLiked, toggleLikeSong } = useMusic();
-  const [displayCount, setDisplayCount] = useState(10);
+  const [displayCount, setDisplayCount] = useState(25);
+  const [dailyTrending, setDailyTrending] = useState<Song[]>([]);
+  const [loadingDaily, setLoadingDaily] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/trending-daily')
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data?.results && Array.isArray(data.results) && data.results.length > 0) {
+          setDailyTrending(data.results);
+        }
+      })
+      .catch((err) => console.warn('Could not load trending:', err))
+      .finally(() => {
+        if (isMounted) setLoadingDaily(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const songList = dailyTrending.length > 0 ? dailyTrending : CURATED_SONGS;
 
   const handlePlayAll = () => {
-    if (CURATED_SONGS.length > 0) {
-      playSong(CURATED_SONGS[0], CURATED_SONGS);
+    if (songList.length > 0) {
+      playSong(songList[0], songList);
     }
   };
 
   const handleShufflePlay = () => {
-    if (CURATED_SONGS.length > 0) {
-      const shuffled = [...CURATED_SONGS].sort(() => Math.random() - 0.5);
+    if (songList.length > 0) {
+      const shuffled = [...songList].sort(() => Math.random() - 0.5);
       playSong(shuffled[0], shuffled);
     }
   };
@@ -68,14 +92,14 @@ export default function TrendingView() {
         </div>
 
         <div className="divide-y divide-white/5">
-          {CURATED_SONGS.slice(0, displayCount).map((song, index) => {
+          {songList.slice(0, displayCount).map((song, index) => {
             const isPlayingThis = currentSong?.id === song.id && isPlaying;
             const isLiked = isSongLiked(song.id);
 
             return (
               <div
                 key={song.id}
-                onClick={() => playSong(song, CURATED_SONGS)}
+                onClick={() => playSong(song, songList)}
                 className={`group grid grid-cols-12 items-center px-5 py-3 hover:bg-white/5 cursor-pointer transition ${
                   isPlayingThis ? 'bg-rose-500/10' : ''
                 }`}
@@ -123,7 +147,7 @@ export default function TrendingView() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleLikeSong(song.id);
+                      toggleLikeSong(song.id, song);
                     }}
                     className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 hover:text-white'}`}
                   >
@@ -136,7 +160,7 @@ export default function TrendingView() {
         </div>
 
         {/* Load More Button (10 at a time) */}
-        {CURATED_SONGS.length > displayCount && (
+        {songList.length > displayCount && (
           <div className="flex justify-center p-4 border-t border-white/5 bg-white/[0.01]">
             <button
               onClick={() => setDisplayCount((prev) => prev + 10)}

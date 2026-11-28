@@ -15,6 +15,7 @@ import {
   Settings,
   Sparkles,
   Music4,
+  Smartphone,
   X
 } from 'lucide-react';
 import { ViewType } from '@/types/music';
@@ -27,6 +28,7 @@ export default function Sidebar() {
     likedSongIds,
     setCreatePlaylistOpen,
     setSelectedPlaylistId,
+    setDownloadAppOpen,
     userProfile,
     isMobileMenuOpen,
     setMobileMenuOpen,
@@ -200,6 +202,24 @@ export default function Sidebar() {
               </ul>
             </div>
           )}
+        </div>
+
+        {/* Download Android App Card */}
+        <div className="px-4 py-3">
+          <div
+            onClick={() => setDownloadAppOpen(true)}
+            className="p-3 rounded-2xl bg-gradient-to-br from-emerald-950/40 via-[#121c17] to-[#141419] border border-emerald-500/20 hover:border-emerald-500/40 cursor-pointer transition shadow-md group"
+          >
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <Smartphone size={13} />
+              </div>
+              <span className="text-xs font-bold text-white group-hover:text-emerald-300 transition">
+                ByteBeats App
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-400">Install native Android APK</p>
+          </div>
         </div>
 
         {/* Direct Flow User Badge (No login needed!) */}

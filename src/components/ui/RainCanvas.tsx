@@ -26,8 +26,9 @@ export default function RainCanvas() {
     };
     window.addEventListener('resize', handleResize);
 
-    // Rain drop particles
-    const dropCount = Math.min(100, Math.floor(width / 14));
+    // Adaptive particle count: lighter on mobile screens to preserve CPU and battery life
+    const isMobile = width < 768;
+    const dropCount = isMobile ? Math.min(45, Math.floor(width / 22)) : Math.min(100, Math.floor(width / 14));
     const drops = Array.from({ length: dropCount }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
