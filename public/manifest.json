@@ -1,0 +1,22 @@
+{
+  "name": "ByteBeats — Stream Unlimited Music Free",
+  "short_name": "ByteBeats",
+  "description": "Next-gen music streaming platform powered by YouTube IFrame API.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0e",
+  "theme_color": "#0b0b0e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/next.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/next.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -115,6 +115,8 @@ export default function LyricsModal() {
   const { isLyricsOpen, setLyricsOpen } = useMusic();
   const [fontSize, setFontSize] = useState<'normal' | 'large' | 'huge'>('large');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const userScrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const activeLineRef = useRef<HTMLParagraphElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -141,15 +143,25 @@ export default function LyricsModal() {
     return active;
   }, [currentTime, lyrics]);
 
-  // Smooth auto-scroll when active line changes
+  // Smooth auto-scroll when active line changes (respects user manual scrolling)
   useEffect(() => {
+    if (isUserScrolling) return;
+
     if (activeLineRef.current && scrollContainerRef.current) {
       activeLineRef.current.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
       });
     }
-  }, [activeIndex]);
+  }, [activeIndex, isUserScrolling]);
+
+  const handleUserScroll = () => {
+    setIsUserScrolling(true);
+    if (userScrollTimeoutRef.current) clearTimeout(userScrollTimeoutRef.current);
+    userScrollTimeoutRef.current = setTimeout(() => {
+      setIsUserScrolling(false);
+    }, 4500);
+  };
 
   if (!isLyricsOpen || !currentSong) return null;
 
@@ -252,6 +264,8 @@ export default function LyricsModal() {
       {/* Main Lyrics Scroll Area */}
       <div
         ref={scrollContainerRef}
+        onWheel={handleUserScroll}
+        onTouchMove={handleUserScroll}
         className="relative z-10 flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-12 md:px-24 py-8 space-y-3 text-center sm:text-left select-none"
       >
         <div className="py-12" />

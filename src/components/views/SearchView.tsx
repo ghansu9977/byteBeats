@@ -332,7 +332,7 @@ export default function SearchView() {
             </h3>
 
             <div
-              onClick={() => playSong(topResult)}
+              onClick={() => playSong(topResult, allResults)}
               className="group bg-[#16161d] hover:bg-[#1d1d26] border border-white/5 hover:border-white/10 p-5 rounded-2xl cursor-pointer transition shadow-xl relative"
             >
               <div className="relative w-24 h-24 rounded-xl overflow-hidden mb-4 shadow-lg bg-[#242430]">
@@ -374,7 +374,7 @@ export default function SearchView() {
                 return (
                   <div
                     key={song.id}
-                    onClick={() => playSong(song)}
+                    onClick={() => playSong(song, allResults)}
                     className={`group flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 cursor-pointer transition ${
                       isPlayingThis ? 'bg-rose-500/10' : ''
                     }`}

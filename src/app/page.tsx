@@ -22,6 +22,7 @@ import ShareStoryModal from '@/components/modals/ShareStoryModal';
 import KeyboardShortcutsModal from '@/components/modals/KeyboardShortcutsModal';
 import DownloadAppModal from '@/components/modals/DownloadAppModal';
 import KeyboardShortcutsListener from '@/components/navigation/KeyboardShortcutsListener';
+import SmartNotificationManager from '@/components/notifications/SmartNotificationManager';
 import AppLoader from '@/components/ui/AppLoader';
 
 import HomeView from '@/components/views/HomeView';
@@ -126,6 +127,9 @@ function MainAppShell() {
 
       {/* Global Desktop Keyboard Shortcuts Listener */}
       <KeyboardShortcutsListener />
+
+      {/* Smart Daily Routine & Chai Music Notifications */}
+      <SmartNotificationManager />
 
       {/* Atmospheric Rain & Lightning Canvas Overlay */}
       <RainCanvas />

@@ -107,9 +107,9 @@ export default function BottomPlayer() {
         </div>
       )}
 
-      {/* Mobile Interactive Touch Scrubber along bottom of card */}
-      <div className="absolute -bottom-1 left-0 right-0 h-3 flex items-center md:hidden group z-20 px-2">
-        <div className="w-full h-[3px] group-active:h-1.5 bg-white/10 rounded-b-2xl overflow-hidden transition-all">
+      {/* Mobile Interactive Touch Scrubber along bottom of card - Enhanced 24px Touch Hit Area */}
+      <div className="absolute -bottom-2.5 left-0 right-0 h-6 flex items-center md:hidden group z-20 px-2 cursor-pointer">
+        <div className="w-full h-1 group-active:h-2 bg-white/10 rounded-b-2xl overflow-hidden transition-all">
           <div
             className="h-full bg-gradient-to-r from-rose-600 to-rose-400 rounded-b-2xl"
             style={{ width: `${progressPercent}%` }}

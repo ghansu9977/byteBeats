@@ -323,53 +323,50 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setCurrentTime(0);
     setIsBuffering(true);
 
+    // If starting a new playlist or multi-track queue, clear stuck repeat-one mode
+    if (newQueue && newQueue.length > 1 && repeatMode === 'one') {
+      setRepeatMode('off');
+    }
+
     if (preserveQueue && queue.length > 0) {
       const idx = queue.findIndex((s) => s.id === song.id || s.youtubeId === song.youtubeId);
       setQueueIndex(idx !== -1 ? idx : 0);
     } else {
       let finalQueue: Song[] = [];
-      if (newQueue && newQueue.length >= 8) {
+      if (newQueue && newQueue.length > 1) {
+        // If user explicitly provided a queue (e.g. from search results, album, or playlist), USE IT ENTIRELY!
+        // Do NOT replace it with old curated mock songs!
         finalQueue = newQueue;
       } else {
         const baseQueue = newQueue && newQueue.length > 0 ? newQueue : [song];
 
-        // Smart Contextual Related Songs Engine
-        const primaryArtist = song.artist.split(',')[0].trim().toLowerCase();
+        // Only fallback to curated songs if it was a standalone play and not a live YouTube searched song
+        const isLiveSearchedSong = song.id.startsWith('yt-') || song.youtubeId.length === 11;
 
-        const sameArtist = CURATED_SONGS.filter(
-          (s) =>
-            s.id !== song.id &&
-            s.artist.toLowerCase().includes(primaryArtist) &&
-            !baseQueue.some((b) => b.id === s.id)
-        );
+        if (isLiveSearchedSong) {
+          // For dynamic searched songs, keep the base song and let the live related engine fill the queue
+          finalQueue = baseQueue;
+        } else {
+          // Curated fallback only for built-in catalog
+          const primaryArtist = song.artist.split(',')[0].trim().toLowerCase();
 
-        const sameGenre = CURATED_SONGS.filter(
-          (s) =>
-            s.id !== song.id &&
-            s.genre.toLowerCase() === song.genre.toLowerCase() &&
-            !baseQueue.some((b) => b.id === s.id) &&
-            !sameArtist.some((a) => a.id === s.id)
-        );
+          const sameArtist = CURATED_SONGS.filter(
+            (s) =>
+              s.id !== song.id &&
+              s.artist.toLowerCase().includes(primaryArtist) &&
+              !baseQueue.some((b) => b.id === s.id)
+          );
 
-        const sharedMood = CURATED_SONGS.filter(
-          (s) =>
-            s.id !== song.id &&
-            s.mood?.some((m) => song.mood?.includes(m)) &&
-            !baseQueue.some((b) => b.id === s.id) &&
-            !sameArtist.some((a) => a.id === s.id) &&
-            !sameGenre.some((g) => g.id === s.id)
-        );
+          const sameGenre = CURATED_SONGS.filter(
+            (s) =>
+              s.id !== song.id &&
+              s.genre.toLowerCase() === song.genre.toLowerCase() &&
+              !baseQueue.some((b) => b.id === s.id) &&
+              !sameArtist.some((a) => a.id === s.id)
+          );
 
-        const others = CURATED_SONGS.filter(
-          (s) =>
-            s.id !== song.id &&
-            !baseQueue.some((b) => b.id === s.id) &&
-            !sameArtist.some((a) => a.id === s.id) &&
-            !sameGenre.some((g) => g.id === s.id) &&
-            !sharedMood.some((m) => m.id === s.id)
-        );
-
-        finalQueue = [...baseQueue, ...sameArtist, ...sameGenre, ...sharedMood, ...others];
+          finalQueue = [...baseQueue, ...sameArtist, ...sameGenre];
+        }
       }
 
       setQueue(finalQueue);
@@ -386,7 +383,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         .then((data) => {
           if (data && data.results && data.results.length > 0) {
             setQueue((prevQueue) => {
-              // PRESERVE the entire existing user queue/playlist! Only append truly new items at the end
+              // PRESERVE the entire existing user search results/queue!
+              // Filter out duplicate IDs
               const newItems = (data.results as Song[]).filter(
                 (r) => !prevQueue.some((p) => p.id === r.id || p.youtubeId === r.youtubeId)
               );
@@ -642,6 +640,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setQueue((prev) => prev.filter((_, i) => i !== index));
     if (index === queueIndex && queue.length > 1) {
       playNext();
+    } else if (index < queueIndex) {
+      // Fix index shift when removing a song above the currently playing song
+      setQueueIndex((prev) => Math.max(0, prev - 1));
     }
   };
 
@@ -718,10 +719,36 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const offset = details.seekOffset || 10;
         seekTo(Math.min(duration, currentTime + offset));
       });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        pause();
+      });
     } catch (err) {
       console.warn('MediaSession handler registration error', err);
     }
   }, [play, pause, playPrev, playNext, seekTo, currentTime, duration]);
+
+  // Headphone / Bluetooth disconnect auto-pause listener (Prevents loudspeaker embarrassment)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    // Detect when audio output device changes or disconnects
+    const handleDeviceChange = () => {
+      if (isPlaying) {
+        pause();
+        triggerAlert('Headphones disconnected. Playback paused.', 3000);
+      }
+    };
+
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+      navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    }
+
+    return () => {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.removeEventListener === 'function') {
+        navigator.mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+      }
+    };
+  }, [isPlaying, pause, triggerAlert]);
 
   return (
     <PlayerContext.Provider
