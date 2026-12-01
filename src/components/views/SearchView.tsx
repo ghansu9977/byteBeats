@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { CURATED_SONGS } from '@/data/mockData';
 import { Song } from '@/types/music';
-import { Search, Play, Heart, Sparkles, Video, Loader2, Music2, TrendingUp } from 'lucide-react';
+import { Search, Play, Heart, Sparkles, Video, Music2, TrendingUp } from 'lucide-react';
 import TiltCard from '@/components/ui/TiltCard';
+import ByteBeatsLoader from '@/components/ui/ByteBeatsLoader';
 
 const POPULAR_SEARCH_TAGS = [
   'Arijit Singh',
@@ -33,20 +34,91 @@ export default function SearchView() {
     setCurrentView,
   } = useMusic();
   const { playSong, currentSong, isPlaying } = usePlayer();
+  const [liveTags, setLiveTags] = useState<string[]>(POPULAR_SEARCH_TAGS);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    const suggestQuery = q || 'trending hindi songs';
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/suggest?q=${encodeURIComponent(suggestQuery)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data?.suggestions) && data.suggestions.length > 0) {
+          setLiveTags(data.suggestions);
+        }
+      } catch {
+        // Keep existing/fallback tags on error
+      }
+    }, q ? 180 : 0);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
 
   const [activeTab, setActiveTab] = useState<'all' | 'songs' | 'artists' | 'albums'>('all');
   const [liveResults, setLiveResults] = useState<Song[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchLimit, setSearchLimit] = useState<number>(10);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Filter artists
+  // Infinite scroll: auto-load more songs when user scrolls to bottom
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setSearchLimit((prev) => prev + 10);
+        }
+      },
+      { rootMargin: '120px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [searchLimit, searchQuery]);
+
+  // Filter artists (local + live YouTube results)
   const matchingArtists = useMemo(() => {
     if (!searchQuery.trim()) return allArtists.slice(0, 8);
     const q = searchQuery.toLowerCase().trim();
-    return allArtists.filter(
+    const local = allArtists.filter(
       (a) => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)
     );
-  }, [searchQuery, allArtists]);
+
+    const seen = new Set(local.map((a) => a.name.toLowerCase()));
+    const liveArtistCards = liveResults
+      .filter((s) => s.artist && !seen.has(s.artist.toLowerCase()))
+      .reduce<typeof allArtists>((acc, s) => {
+        const key = s.artist.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          acc.push({
+            id: `yt-artist-${encodeURIComponent(s.artist)}`,
+            name: s.artist,
+            role: 'YouTube Artist',
+            avatar: s.cover,
+            banner: s.cover,
+            followers: 'Live',
+            monthlyListeners: 'Live',
+            bio: `${s.artist} on YouTube Music`,
+            popularSongs: [s],
+            albums: [],
+          });
+        }
+        return acc;
+      }, []);
+
+    return [...local, ...liveArtistCards].slice(0, 12);
+  }, [searchQuery, allArtists, liveResults]);
 
   // Group & filter albums
   const matchingAlbums = useMemo(() => {
@@ -108,30 +180,51 @@ export default function SearchView() {
   }, [searchQuery]);
 
   const allResults = liveResults.length > 0 ? liveResults : localMatches;
-  const topResult = allResults[0] || CURATED_SONGS[0];
+  const topResult = allResults[0] || currentSong || CURATED_SONGS[0];
+  const relatedSeed = searchQuery.trim() ? topResult : (currentSong || topResult);
 
   const [liveRelated, setLiveRelated] = useState<Song[]>([]);
 
-  // Fetch live contextual recommendations for the search query/top result
+  // Fetch live contextual recommendations for the currently playing song or top search result
   useEffect(() => {
-    if (!topResult) return;
+    if (!relatedSeed) return;
     const controller = new AbortController();
-    fetch(
-      `/api/related?id=${encodeURIComponent(topResult.youtubeId)}&title=${encodeURIComponent(
-        topResult.title
-      )}&artist=${encodeURIComponent(topResult.artist)}`,
-      { signal: controller.signal }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.results && data.results.length > 0) {
-          setLiveRelated(data.results);
-        }
-      })
-      .catch(() => {});
 
+    const loadRelated = async () => {
+      try {
+        const res = await fetch(
+          `/api/related?id=${encodeURIComponent(relatedSeed.youtubeId)}&title=${encodeURIComponent(
+            relatedSeed.title
+          )}&artist=${encodeURIComponent(relatedSeed.artist)}`,
+          { signal: controller.signal }
+        );
+        const data = await res.json();
+        if (data?.results?.length > 0) {
+          setLiveRelated(data.results);
+          return;
+        }
+
+        // If /api/related returned empty, fallback to live YouTube search for the current song/artist
+        const fallbackQuery = relatedSeed.artist && relatedSeed.artist !== 'YouTube Music'
+          ? `${relatedSeed.artist} songs`
+          : relatedSeed.title;
+        const searchRes = await fetch(`/api/search?q=${encodeURIComponent(fallbackQuery)}`, {
+          signal: controller.signal,
+        });
+        const searchData = await searchRes.json();
+        if (searchData?.results?.length > 0) {
+          setLiveRelated(
+            searchData.results.filter((s: Song) => s.youtubeId !== relatedSeed.youtubeId).slice(0, 12)
+          );
+        }
+      } catch {
+        // Ignore abort / network errors
+      }
+    };
+
+    loadRelated();
     return () => controller.abort();
-  }, [topResult?.youtubeId, topResult?.title]);
+  }, [relatedSeed?.youtubeId, relatedSeed?.title, relatedSeed?.artist]);
 
   // Fallback Dynamic Contextual Recommendations based on search query
   const fallbackRecommendations = useMemo(() => {
@@ -155,7 +248,7 @@ export default function SearchView() {
   const relatedRecommendations = liveRelated.length > 0 ? liveRelated : fallbackRecommendations;
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-8 pb-56 animate-fade-in">
+    <div className="p-4 sm:p-6 md:p-8 space-y-8 pb-56 animate-fade-in relative">
       {/* 07 Quick Filter Tags / Tabs */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
@@ -172,22 +265,15 @@ export default function SearchView() {
               {tab}
             </button>
           ))}
-
-          {isLoading && (
-            <div className="ml-auto flex items-center gap-1.5 text-xs text-rose-400 whitespace-nowrap pl-2">
-              <Loader2 size={14} className="animate-spin" />
-              <span>Searching live music...</span>
-            </div>
-          )}
         </div>
 
         {/* Quick Search Tags for One-Click Discovery */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
           <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1 mr-1 flex-shrink-0">
             <TrendingUp size={12} className="text-rose-500" />
-            <span>Popular:</span>
+            <span>{searchQuery.trim() ? 'Suggestions:' : 'Trending:'}</span>
           </span>
-          {POPULAR_SEARCH_TAGS.map((tag) => (
+          {liveTags.map((tag) => (
             <button
               key={tag}
               onClick={() => setSearchQuery(tag)}
@@ -199,20 +285,9 @@ export default function SearchView() {
         </div>
       </div>
 
-      {/* Shimmer Search Loading Skeleton */}
-      {isLoading && allResults.length === 0 && (
-        <div className="space-y-4 animate-pulse pt-2">
-          <div className="h-4 w-40 bg-white/10 rounded" />
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="p-3 bg-white/5 rounded-2xl border border-white/5 space-y-2.5">
-                <div className="aspect-square bg-white/10 rounded-xl" />
-                <div className="h-3.5 w-3/4 bg-white/10 rounded" />
-                <div className="h-2.5 w-1/2 bg-white/5 rounded" />
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* ByteBeats Music Loader when fetching results */}
+      {isLoading && (
+        <ByteBeatsLoader label="Searching YouTube music..." />
       )}
 
       {/* No Results Friendly State */}
@@ -332,7 +407,7 @@ export default function SearchView() {
             </h3>
 
             <div
-              onClick={() => playSong(topResult, allResults)}
+              onClick={() => playSong(topResult)}
               className="group bg-[#16161d] hover:bg-[#1d1d26] border border-white/5 hover:border-white/10 p-5 rounded-2xl cursor-pointer transition shadow-xl relative"
             >
               <div className="relative w-24 h-24 rounded-xl overflow-hidden mb-4 shadow-lg bg-[#242430]">
@@ -374,7 +449,7 @@ export default function SearchView() {
                 return (
                   <div
                     key={song.id}
-                    onClick={() => playSong(song, allResults)}
+                    onClick={() => playSong(song)}
                     className={`group flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 cursor-pointer transition ${
                       isPlayingThis ? 'bg-rose-500/10' : ''
                     }`}
@@ -410,15 +485,10 @@ export default function SearchView() {
                 );
               })}
 
-              {/* Load Next 10 Results Button */}
+              {/* Infinite Scroll Loader */}
               {allResults.length > searchLimit && (
-                <div className="flex justify-center p-3 bg-white/[0.01]">
-                  <button
-                    onClick={() => setSearchLimit((prev) => prev + 10)}
-                    className="px-5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-white border border-white/10 transition active:scale-95"
-                  >
-                    Load Next 10 Songs (+10)
-                  </button>
+                <div ref={loadMoreRef} className="bg-white/[0.01]">
+                  <ByteBeatsLoader label="Loading more songs..." />
                 </div>
               )}
             </div>

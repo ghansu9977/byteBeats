@@ -115,7 +115,7 @@ export async function GET(request: Request) {
                 });
               }
             }
-            if (ytSongs.length >= 12) break;
+            if (ytSongs.length >= 30) break;
           }
         } catch {}
       }
@@ -167,7 +167,7 @@ export async function GET(request: Request) {
                   });
                 }
               }
-              if (ytSongs.length >= 10) break;
+              if (ytSongs.length >= 30) break;
             }
           }
         }

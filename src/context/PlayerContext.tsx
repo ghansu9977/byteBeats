@@ -52,6 +52,7 @@ interface PlayerContextType {
   setQueueDrawerOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   playDirectYouTubeId: (youtubeId: string, title?: string, artist?: string) => void;
   playDirectYouTubePlaylist: (playlistId: string, title?: string) => void;
+  recentlyPlayed: Song[];
 }
 
 const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
@@ -74,6 +75,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState<boolean>(false);
   const [isSeeking, setIsSeekingState] = useState<boolean>(false);
   const [playbackAlert, setPlaybackAlert] = useState<string | null>(null);
+  const [recentlyPlayed, setRecentlyPlayed] = useState<Song[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('bytebeats_recently_played');
+      if (saved) setRecentlyPlayed(JSON.parse(saved));
+    } catch {}
+  }, []);
 
   const playerRef = useRef<any>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -84,6 +93,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const errorSkipCountRef = useRef<number>(0);
   const consecutiveErrorTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const playNextRef = useRef<() => void>(() => {});
 
   const clearPlaybackAlert = useCallback(() => {
     if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
@@ -241,6 +251,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               setIsBuffering(false);
             } else if (state === 3) {
               setIsBuffering(true);
+            } else if (state === 5) {
+              // Video cued — trigger play immediately
+              try {
+                event.target.playVideo();
+              } catch {}
             } else if (state === 0) {
               // Video ended
               handleTrackEnded();
@@ -277,7 +292,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
             // Auto-advance safely to next track
             setTimeout(() => {
-              playNext();
+              playNextRef.current();
             }, 1200);
           },
         },
@@ -315,13 +330,22 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       return;
     }
-    playNext();
+    playNextRef.current();
   };
 
   const playSong = useCallback((song: Song, newQueue?: Song[], preserveQueue = false) => {
     setCurrentSong(song);
     setCurrentTime(0);
     setIsBuffering(true);
+
+    // Save to Recently Played (max 15, lightweight localStorage)
+    setRecentlyPlayed((prev) => {
+      const updated = [song, ...prev.filter((s) => s.youtubeId !== song.youtubeId)].slice(0, 15);
+      try {
+        localStorage.setItem('bytebeats_recently_played', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
 
     // If starting a new playlist or multi-track queue, clear stuck repeat-one mode
     if (newQueue && newQueue.length > 1 && repeatMode === 'one') {
@@ -396,18 +420,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         .catch((err) => console.warn('Could not load related tracks', err));
     }
 
-    if (playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
+    if (isPlayerReady && playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
       try {
         playerRef.current.loadVideoById(song.youtubeId);
         setIsPlaying(true);
       } catch (err) {
         console.warn('Error loading video by ID:', err);
+        pendingSongRef.current = song;
       }
     } else {
       // Store song to immediately play when YouTube API onReady triggers
       pendingSongRef.current = song;
     }
-  }, [queue]);
+  }, [queue, isPlayerReady]);
 
   const playDirectYouTubeId = useCallback((youtubeId: string, title?: string, artist?: string) => {
     const cleanId = youtubeId.trim();
@@ -606,6 +631,62 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     playSong(queue[nextIndex], undefined, true);
   }, [queue, queueIndex, isShuffle, repeatMode, playSong]);
 
+  useEffect(() => {
+    playNextRef.current = playNext;
+  }, [playNext]);
+
+  // Global Keyboard Shortcuts (Space: Play/Pause, M: Mute, Left/Right: -10s/+10s)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMute();
+      } else if (e.key === 'ArrowRight') {
+        seekTo(Math.min(duration, currentTime + 10));
+      } else if (e.key === 'ArrowLeft') {
+        seekTo(Math.max(0, currentTime - 10));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPlaying, isMuted, currentTime, duration]);
+
+  // Browser Media Session API (Lock-screen & OS media key controls)
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !currentSong) return;
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentSong.title,
+        artist: currentSong.artist,
+        album: currentSong.album || 'ByteBeats',
+        artwork: currentSong.cover
+          ? [{ src: currentSong.cover, sizes: '512x512', type: 'image/jpeg' }]
+          : [],
+      });
+
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.setActionHandler('play', () => play());
+      navigator.mediaSession.setActionHandler('pause', () => pause());
+      navigator.mediaSession.setActionHandler('nexttrack', () => playNextRef.current());
+      navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+    } catch {}
+  }, [currentSong, isPlaying]);
+
   const playPrev = useCallback(() => {
     if (currentTime > 4) {
       seekTo(0);
@@ -791,6 +872,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setQueueDrawerOpen: setIsQueueDrawerOpen,
         playDirectYouTubeId,
         playDirectYouTubePlaylist,
+        recentlyPlayed,
       }}
     >
       {children}

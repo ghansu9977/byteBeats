@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { useRain } from '@/context/RainContext';
 import { useFocus } from '@/context/FocusContext';
-import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X, Timer, Sparkles, Moon, Smartphone } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Link2, CloudRain, X, Timer, Sparkles, Moon, Smartphone, ArrowUpLeft } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -30,7 +30,13 @@ export default function Header() {
   } = useFocus();
   const [listenerCount, setListenerCount] = useState(1842);
   const [inputVal, setInputVal] = useState(searchQuery);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLFormElement>(null);
+  const desktopSearchRef = useRef<HTMLFormElement>(null);
 
   // Active status text for Focus & Sleep
   const getFocusBadge = () => {
@@ -66,6 +72,145 @@ export default function Header() {
     setInputVal(searchQuery);
   }, [searchQuery]);
 
+  // Fetch live YouTube search suggestions (debounced)
+  useEffect(() => {
+    const q = inputVal.trim();
+    if (!q || q.includes('youtube.com') || q.includes('youtu.be') || q.includes('list=') || q.startsWith('PL')) {
+      setSuggestions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data?.suggestions)) {
+          setSuggestions(data.suggestions);
+          setActiveSuggestionIdx(-1);
+        }
+      } catch {
+        // Ignore abort / network errors
+      }
+    }, 160);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [inputVal]);
+
+  // Close suggestions dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        mobileSearchRef.current && !mobileSearchRef.current.contains(target) &&
+        desktopSearchRef.current && !desktopSearchRef.current.contains(target)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectSuggestion = (text: string) => {
+    setInputVal(text);
+    setSearchQuery(text);
+    setShowSuggestions(false);
+    setActiveSuggestionIdx(-1);
+    if (currentView !== 'search') {
+      setCurrentView('search');
+    }
+  };
+
+  const fillSuggestion = (e: React.MouseEvent, text: string, isDesktop: boolean) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setInputVal(text);
+    setActiveSuggestionIdx(-1);
+    (isDesktop ? desktopInputRef : inputRef).current?.focus();
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions || suggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+      setActiveSuggestionIdx(-1);
+    } else if (e.key === 'Enter' && activeSuggestionIdx >= 0 && suggestions[activeSuggestionIdx]) {
+      e.preventDefault();
+      selectSuggestion(suggestions[activeSuggestionIdx]);
+    }
+  };
+
+  const renderSuggestionsDropdown = (isDesktop: boolean) => {
+    if (!showSuggestions || suggestions.length === 0 || !inputVal.trim()) return null;
+
+    return (
+      <div
+        className={
+          isDesktop
+            ? 'absolute left-0 top-full mt-2 w-[480px] max-w-[90vw] rounded-2xl overflow-hidden z-50 animate-fade-in'
+            : 'fixed left-3 right-3 top-[120px] rounded-2xl overflow-hidden z-50 animate-fade-in'
+        }
+        style={{
+          background: 'rgba(14, 14, 22, 0.98)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 45, 85, 0.15)',
+        }}
+      >
+        <div className="py-2 max-h-[55vh] overflow-y-auto divide-y divide-white/[0.04]">
+          {suggestions.map((item, idx) => {
+            const isActive = idx === activeSuggestionIdx;
+            return (
+              <div
+                key={`${item}-${idx}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  selectSuggestion(item);
+                }}
+                onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer transition-colors"
+                style={{
+                  background: isActive ? 'rgba(255, 45, 85, 0.16)' : 'transparent',
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <Search
+                    size={16}
+                    className={isActive ? 'text-rose-400 shrink-0' : 'text-gray-400 shrink-0'}
+                  />
+                  <span className={`text-sm truncate ${isActive ? 'text-white font-semibold' : 'text-gray-100'}`}>
+                    {item}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onMouseDown={(e) => fillSuggestion(e, item, isDesktop)}
+                  title="Fill search bar"
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition shrink-0"
+                >
+                  <ArrowUpLeft size={16} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const query = inputVal.trim();
@@ -77,6 +222,7 @@ export default function Header() {
       return;
     }
 
+    setShowSuggestions(false);
     setSearchQuery(query);
     if (currentView !== 'search') {
       setCurrentView('search');
@@ -86,6 +232,7 @@ export default function Header() {
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputVal(e.target.value);
     setSearchQuery(e.target.value);
+    setShowSuggestions(true);
     if (e.target.value.trim() && currentView !== 'search') {
       setCurrentView('search');
     }
@@ -102,130 +249,145 @@ export default function Header() {
       style={{ background: 'linear-gradient(to bottom, rgba(9,9,13,0.98) 0%, rgba(9,9,13,0.92) 100%)', borderBottom: '1px solid rgba(255,255,255,0.05)', boxShadow: '0 1px 24px rgba(0,0,0,0.5)' }}
     >
       {/* =========================================================================
-          MOBILE HEADER LAYOUT (Below md) - Two-Row Pro Mobile Header
-          Row 1: Brand & Actions, Row 2: 100% Full Width Spacious Search Bar
+          MOBILE HEADER - Refined Premium Mobile Header
          ========================================================================= */}
-      <div className="flex md:hidden flex-col w-full gap-2">
-        {/* Top Row: Brand / Back & Quick Actions */}
+      <div className="flex md:hidden flex-col w-full gap-2.5">
+        {/* Top Row: Brand + Actions */}
         <div className="flex items-center justify-between w-full">
-          {/* Left: Back Arrow and/or ByteBeats Brand Logo */}
+
+          {/* Left: Back + Brand */}
           <div className="flex items-center gap-2">
             {canNavigateBack && (
               <button
                 onClick={navigateBack}
-                className="p-1.5 rounded-full text-gray-300 hover:text-white bg-white/5 active:scale-90 transition flex-shrink-0"
+                className="w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition"
+                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
                 title="Back"
               >
-                <ChevronLeft size={20} />
+                <ChevronLeft size={18} />
               </button>
             )}
 
             <div
               onClick={() => setCurrentView('home')}
               className="flex items-center gap-2 cursor-pointer active:scale-95 transition"
-              title="ByteBeats Home"
             >
-              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-rose-600 to-rose-400 flex items-center justify-center text-white font-black text-xs shadow-md shadow-rose-600/30 flex-shrink-0">
+              {/* Logo icon with glow */}
+              <div
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-black text-sm flex-shrink-0"
+                style={{
+                  background: 'linear-gradient(135deg, #ff2d55 0%, #c0003a 100%)',
+                  boxShadow: '0 0 14px rgba(255,45,85,0.45), 0 2px 6px rgba(0,0,0,0.5)',
+                }}
+              >
                 B
               </div>
-              <span className="font-bold text-sm sm:text-base text-white tracking-tight">
-                Byte<span className="text-rose-500">Beats</span>
+              <span className="font-black text-sm text-white tracking-tight">
+                Byte<span style={{ color: '#ff2d55' }}>Beats</span>
               </span>
             </div>
           </div>
 
-          {/* Right: Focus Hub, Rain Mood, YouTube Link, and Profile Avatar */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Focus & Sleep Hub Trigger (Mobile) */}
+          {/* Right: Action pills */}
+          <div className="flex items-center gap-1.5">
+            {/* Focus badge pill */}
             <button
               onClick={() => setFocusModalOpen(true)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition active:scale-90 border ${
-                focusBadge
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm shadow-rose-500/30 animate-pulse'
-                  : 'bg-white/5 text-gray-300 border-white/5 hover:text-white'
-              }`}
-              title="Focus & Sleep Hub"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition active:scale-90"
+              style={focusBadge ? {
+                background: 'rgba(255,45,85,0.15)',
+                border: '1px solid rgba(255,45,85,0.35)',
+                color: '#ff8099',
+                boxShadow: '0 0 10px rgba(255,45,85,0.2)',
+              } : {
+                background: 'rgba(255,255,255,0.05)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                color: '#9b9bb0',
+              }}
             >
-              <Timer size={13} className={focusBadge ? 'text-rose-400' : ''} />
+              <Timer size={12} />
               <span>{focusBadge || 'Focus'}</span>
             </button>
 
-            {/* Rain Ambiance Mode Button */}
+            {/* Rain pill */}
             <button
               onClick={toggleRain}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition active:scale-90 border ${
-                isRainActive
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-sm shadow-cyan-500/30'
-                  : 'bg-white/5 text-gray-300 border-white/5 hover:text-white'
-              }`}
-              title={isRainActive ? 'Rain Ambiance: ON' : 'Turn On Rain Sounds'}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition active:scale-90"
+              style={isRainActive ? {
+                background: 'rgba(34,211,238,0.12)',
+                border: '1px solid rgba(34,211,238,0.3)',
+                color: '#67e8f9',
+              } : {
+                background: 'rgba(255,255,255,0.05)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                color: '#9b9bb0',
+              }}
             >
-              <CloudRain size={13} className={isRainActive ? 'animate-bounce text-cyan-300' : ''} />
-              <span>{isRainActive ? 'Rain ON' : 'Rain'}</span>
+              <CloudRain size={12} />
+              <span>{isRainActive ? 'Rain ✓' : 'Rain'}</span>
             </button>
 
-            {/* Download Android App Button (Mobile) */}
-            <button
-              onClick={() => setDownloadAppOpen(true)}
-              className="p-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 active:scale-90 transition"
-              title="Download Android App (.APK)"
-            >
-              <Smartphone size={15} />
-            </button>
-
-            {/* YouTube Link / Playlist Button */}
+            {/* YT link icon */}
             <button
               onClick={() => setDirectYTOpen(true)}
-              className="p-1.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 active:scale-90 transition"
-              title="Stream or Import YouTube Playlist / Track"
+              className="w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition"
+              style={{ background: 'rgba(255,45,85,0.1)', border: '1px solid rgba(255,45,85,0.25)', color: '#ff7090' }}
             >
-              <Link2 size={15} />
+              <Link2 size={14} />
             </button>
 
-            {/* User Profile Avatar */}
+            {/* Avatar with glow ring */}
             <div
               onClick={() => setCurrentView('profile')}
-              className="w-7 h-7 rounded-full overflow-hidden border border-white/20 cursor-pointer active:scale-90 transition flex-shrink-0"
-              title="Your Profile"
+              className="relative w-8 h-8 rounded-full overflow-hidden cursor-pointer active:scale-90 transition flex-shrink-0"
+              style={{ border: '2px solid rgba(255,45,85,0.4)', boxShadow: '0 0 10px rgba(255,45,85,0.25)' }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={userProfile.avatar}
-                alt={userProfile.name}
-                className="w-full h-full object-cover"
-              />
+              <img src={userProfile.avatar} alt={userProfile.name} className="w-full h-full object-cover" />
             </div>
           </div>
         </div>
 
-        {/* Bottom Row: 100% Full-Width Spacious Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="w-full relative">
-          <Search
-            size={16}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-          />
+        {/* Search Bar – glowing on focus */}
+        <form ref={mobileSearchRef} onSubmit={handleSearchSubmit} className="w-full relative">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
           <input
             ref={inputRef}
             type="text"
             value={inputVal}
             onChange={handleSearchChange}
-            onFocus={() => {
-              if (currentView !== 'search') {
-                setCurrentView('search');
-              }
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Songs, artists, albums, YouTube link..."
+            className="w-full text-sm text-white placeholder-gray-500 pl-10 pr-10 py-3 rounded-2xl focus:outline-none transition-all"
+            style={{
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.08)',
             }}
-            placeholder="Search songs, artists, albums, or paste YouTube link..."
-            className="w-full bg-[#181824] text-xs sm:text-sm text-white placeholder-gray-400 pl-10 pr-9 py-2 rounded-full border border-white/10 focus:border-rose-500 focus:bg-[#20202e] focus:outline-none transition shadow-inner font-sans"
+            onFocus={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
+              e.currentTarget.style.borderColor = 'rgba(255,45,85,0.45)';
+              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,45,85,0.1), inset 0 1px 0 rgba(255,255,255,0.05)';
+              setShowSuggestions(true);
+              if (currentView !== 'search') setCurrentView('search');
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
+              e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+              e.currentTarget.style.boxShadow = 'none';
+              setTimeout(() => setShowSuggestions(false), 150);
+            }}
           />
           {inputVal && (
             <button
               type="button"
               onClick={clearSearch}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-white rounded-full"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-gray-500 hover:text-white transition"
+              style={{ background: 'rgba(255,255,255,0.08)' }}
             >
-              <X size={14} />
+              <X size={12} />
             </button>
           )}
+          {renderSuggestionsDropdown(false)}
         </form>
       </div>
 
@@ -233,40 +395,19 @@ export default function Header() {
           DESKTOP & TABLET HEADER (md: and above) - Spacious Pro Layout
          ========================================================================= */}
       <div className="hidden md:flex items-center justify-between w-full">
-        {/* Left: History Nav */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={navigateBack}
-            disabled={!canNavigateBack}
-            className={`p-2 rounded-full transition ${
-              canNavigateBack
-                ? 'text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 active:scale-95'
-                : 'text-gray-600 bg-white/5 cursor-not-allowed opacity-50'
-            }`}
-            title="Back"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <button
-            onClick={() => setCurrentView('home')}
-            className="p-2 rounded-full text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 active:scale-95 transition hidden sm:inline-flex"
-            title="Home"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-
         {/* Center: Full Pro Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl mx-4">
+        <form ref={desktopSearchRef} onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl min-w-[260px] mr-4">
           <div className="relative group">
             <Search
               size={16}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-rose-500 transition-colors pointer-events-none"
             />
             <input
+              ref={desktopInputRef}
               type="text"
               value={inputVal}
               onChange={handleSearchChange}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Search songs, artists, albums, or paste YouTube link..."
               className="w-full text-sm text-white placeholder-gray-500 pl-11 pr-10 py-2.5 rounded-full border focus:outline-none transition-all"
               style={{
@@ -277,12 +418,14 @@ export default function Header() {
                 e.currentTarget.style.background = 'rgba(255,255,255,0.07)';
                 e.currentTarget.style.borderColor = 'rgba(255,45,85,0.5)';
                 e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,45,85,0.1)';
+                setShowSuggestions(true);
                 if (currentView !== 'search') setCurrentView('search');
               }}
               onBlur={(e) => {
                 e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
                 e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
                 e.currentTarget.style.boxShadow = 'none';
+                setTimeout(() => setShowSuggestions(false), 150);
               }}
             />
             {inputVal && (
@@ -294,14 +437,15 @@ export default function Header() {
                 <X size={14} />
               </button>
             )}
+            {renderSuggestionsDropdown(true)}
           </div>
         </form>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* Live Synchronized Listener Counter (Deluxe Salon Inspired) */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Live Synchronized Listener Counter (2XL+ only) */}
           <div
-            className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold select-none"
+            className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold select-none"
             title={`${listenerCount} people across India are currently vibing together`}
           >
             <span className="relative flex h-2 w-2">
@@ -315,7 +459,7 @@ export default function Header() {
           {/* 🍅 Focus & Sleep Hub Trigger (Desktop) */}
           <button
             onClick={() => setFocusModalOpen(true)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${
               focusBadge
                 ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-lg shadow-rose-500/20'
                 : 'bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border-white/5'
@@ -323,7 +467,7 @@ export default function Header() {
             title="Focus & Sleep Hub: Pomodoro, Sleep Timer & Soundscapes"
           >
             <Timer size={14} className={focusBadge ? 'animate-pulse text-rose-400' : ''} />
-            <span>Focus & Sleep</span>
+            <span className="hidden lg:inline">Focus</span>
             {focusBadge && (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-rose-500/30 text-rose-200 font-bold">
                 {focusBadge}
@@ -331,10 +475,10 @@ export default function Header() {
             )}
           </button>
 
-          {/* 🌧️ Rain Ambiance Mode Toggle (Deluxe Salon Inspired) */}
+          {/* 🌧️ Rain Ambiance Mode Toggle */}
           <button
             onClick={toggleRain}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${
               isRainActive
                 ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-lg shadow-cyan-500/20'
                 : 'bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border-white/5'
@@ -342,34 +486,26 @@ export default function Header() {
             title="Toggle Atmospheric Rain & Thunder Sound Layer"
           >
             <CloudRain size={14} className={isRainActive ? 'animate-bounce text-cyan-400' : ''} />
-            <span className="hidden md:inline">Rain Mood</span>
-            <span
-              className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono ${
-                isRainActive ? 'bg-cyan-500/40 text-cyan-100 font-bold' : 'bg-white/10 text-gray-400'
-              }`}
-            >
-              {isRainActive ? 'ON' : 'OFF'}
-            </span>
+            <span className="hidden lg:inline">Rain</span>
           </button>
 
-          {/* Download Android App Button (Desktop) */}
+          {/* Download Android App Button (Icon-only compact) */}
           <button
             onClick={() => setDownloadAppOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95 shadow-sm shadow-emerald-500/10"
+            className="p-2 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95"
             title="Download Android App (.APK)"
           >
-            <Smartphone size={14} />
-            <span>App APK</span>
+            <Smartphone size={15} />
           </button>
 
           {/* Play YouTube Link / Playlist Button */}
           <button
             onClick={() => setDirectYTOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-full transition active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-full transition active:scale-95"
             title="Stream or Import any YouTube Track or Playlist"
           >
             <Link2 size={14} />
-            <span className="hidden sm:inline">YT Playlist / Track</span>
+            <span className="hidden xl:inline">YT Link</span>
           </button>
 
           {/* Direct Profile Chip */}

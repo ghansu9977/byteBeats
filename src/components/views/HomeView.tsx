@@ -19,7 +19,7 @@ import { Song, Playlist } from '@/types/music';
 type HomeCategoryTab = 'trending' | 'new' | 'bollywood' | 'punjabi' | 'lofi';
 
 export default function HomeView() {
-  const { playSong, playDirectYouTubePlaylist, currentSong, isPlaying } = usePlayer();
+  const { playSong, playDirectYouTubePlaylist, currentSong, isPlaying, recentlyPlayed } = usePlayer();
   const {
     setCurrentView,
     isSongLiked,
@@ -269,6 +269,49 @@ export default function HomeView() {
           ))}
         </div>
       </div>
+
+      {/* Recently Played Row (Lightweight localStorage History) */}
+      {recentlyPlayed.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm sm:text-base font-black text-white tracking-tight flex items-center gap-2">
+              <Clock size={16} className="text-rose-500" />
+              <span>Recently Played</span>
+            </h3>
+            <span className="text-xs text-gray-500">{recentlyPlayed.length} tracks</span>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
+            {recentlyPlayed.slice(0, 12).map((song) => {
+              const isPlayingThis = currentSong?.id === song.id && isPlaying;
+              return (
+                <div
+                  key={`recent-${song.id}-${song.youtubeId}`}
+                  onClick={() => playSong(song, recentlyPlayed)}
+                  className="group w-36 sm:w-40 flex-shrink-0 bg-[#14141c] hover:bg-[#1c1c28] border border-white/5 hover:border-rose-500/30 p-2.5 rounded-2xl cursor-pointer transition"
+                >
+                  <div className="relative aspect-square rounded-xl overflow-hidden mb-2 bg-[#222230]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={song.cover} alt={song.title} loading="lazy" className="w-full h-full object-cover" />
+                    <div
+                      className={`absolute inset-0 bg-black/45 flex items-center justify-center transition ${
+                        isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      <div className="w-9 h-9 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
+                        <Play size={14} fill="currentColor" className="ml-0.5" />
+                      </div>
+                    </div>
+                  </div>
+                  <p className={`text-xs font-semibold truncate ${isPlayingThis ? 'text-rose-400' : 'text-white'}`}>
+                    {song.title}
+                  </p>
+                  <p className="text-[11px] text-gray-400 truncate">{song.artist}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           🔥 DAILY TRENDING TOP 25 CAROUSEL / SHELF

@@ -92,10 +92,11 @@ export default function BottomPlayer() {
   const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
   return (
-    <div className="fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2.5 right-2.5 lg:left-0 lg:right-0 h-14 sm:h-16 lg:h-20 backdrop-blur-2xl border border-white/[0.08] lg:border-t lg:border-x-0 lg:border-b-0 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 select-none transition-all duration-300"
+    <div
+      className="fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2 right-2 lg:left-0 lg:right-0 h-16 sm:h-16 lg:h-20 backdrop-blur-2xl border border-white/[0.09] lg:border-t lg:border-x-0 lg:border-b-0 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 select-none transition-all duration-300"
       style={{
-        background: 'linear-gradient(135deg, rgba(20,20,28,0.97) 0%, rgba(16,16,22,0.98) 100%)',
-        boxShadow: '0 -1px 0 rgba(255,255,255,0.05), 0 8px 40px rgba(0,0,0,0.6), 0 0 60px rgba(255,45,85,0.04)',
+        background: 'linear-gradient(135deg, rgba(18,18,26,0.97) 0%, rgba(14,14,20,0.98) 100%)',
+        boxShadow: '0 -1px 0 rgba(255,255,255,0.05), 0 8px 40px rgba(0,0,0,0.7), 0 0 80px rgba(255,45,85,0.05)',
       }}
     >
       {/* Toast playback restriction notification if track cannot be streamed */}
@@ -112,12 +113,19 @@ export default function BottomPlayer() {
         </div>
       )}
 
-      {/* Mobile Interactive Touch Scrubber along bottom of card - Enhanced 24px Touch Hit Area */}
-      <div className="absolute -bottom-2.5 left-0 right-0 h-6 flex items-center md:hidden group z-20 px-2 cursor-pointer">
-        <div className="w-full h-1 group-active:h-2 bg-white/10 rounded-b-2xl overflow-hidden transition-all">
-          <div
-            className="h-full bg-gradient-to-r from-rose-600 to-rose-400 rounded-b-2xl"
-            style={{ width: `${progressPercent}%` }}
+      {/* Mobile Interactive Touch Scrubber – top edge, clearly visible & touch-friendly */}
+      <div className="absolute top-0 left-3 right-3 h-[3px] md:hidden z-30 rounded-full overflow-visible" style={{ background: 'rgba(255,255,255,0.14)' }}>
+        <div
+          className="h-full rounded-full transition-all duration-150 relative"
+          style={{
+            width: `${progressPercent}%`,
+            background: 'linear-gradient(to right, #ff2d55, #ff7090)',
+            boxShadow: '0 0 10px rgba(255,45,85,0.8)',
+          }}
+        >
+          <span
+            className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow"
+            style={{ boxShadow: '0 0 8px rgba(255,45,85,0.9)' }}
           />
         </div>
         <input
@@ -125,54 +133,54 @@ export default function BottomPlayer() {
           min={0}
           max={duration || 100}
           value={activeSeekTime}
-          onMouseDown={() => {
-            setIsSeeking(true);
-            setLocalSeekTime(currentTime);
-          }}
-          onTouchStart={() => {
-            setIsSeeking(true);
-            setLocalSeekTime(currentTime);
-          }}
+          onMouseDown={() => { setIsSeeking(true); setLocalSeekTime(currentTime); }}
+          onTouchStart={() => { setIsSeeking(true); setLocalSeekTime(currentTime); }}
           onChange={(e) => setLocalSeekTime(Number(e.target.value))}
-          onMouseUp={(e) => {
-            seekTo(Number((e.target as HTMLInputElement).value));
-            setLocalSeekTime(null);
-            setIsSeeking(false);
-          }}
-          onTouchEnd={() => {
-            if (localSeekTime !== null) seekTo(localSeekTime);
-            setLocalSeekTime(null);
-            setIsSeeking(false);
-          }}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          onMouseUp={(e) => { seekTo(Number((e.target as HTMLInputElement).value)); setLocalSeekTime(null); setIsSeeking(false); }}
+          onTouchEnd={() => { if (localSeekTime !== null) seekTo(localSeekTime); setLocalSeekTime(null); setIsSeeking(false); }}
+          className="absolute left-0 right-0 w-full opacity-0 cursor-pointer"
+          style={{ height: '24px', top: '-10px' }}
         />
       </div>
 
       {/* Left: Song Info */}
-      <div className="flex items-center gap-2 sm:gap-3 flex-1 md:flex-initial min-w-0 md:max-w-[320px] md:w-1/4 pr-2 md:pr-0">
+      <div className="flex items-center gap-2.5 flex-1 md:flex-initial min-w-0 md:max-w-[320px] md:w-1/4 pr-2 md:pr-0">
+        {/* Album Art – larger on mobile with glow when playing */}
         <div
           onClick={() => setCurrentView('album')}
-          className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer group shadow-md"
+          className="relative flex-shrink-0 cursor-pointer group"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            overflow: 'hidden',
+            boxShadow: isPlaying
+              ? '0 0 18px rgba(255,45,85,0.4), 0 4px 12px rgba(0,0,0,0.6)'
+              : '0 4px 12px rgba(0,0,0,0.5)',
+            transition: 'box-shadow 0.4s ease',
+          }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={currentSong.cover}
             alt={currentSong.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover group-active:scale-105 transition-transform duration-300"
           />
+          {/* EQ bars overlay when playing */}
           {isPlaying && (
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-0.5">
-              <span className="w-1 bg-rose-500 rounded-full animate-eq-1" />
-              <span className="w-1 bg-rose-500 rounded-full animate-eq-2" />
-              <span className="w-1 bg-rose-500 rounded-full animate-eq-3" />
+            <div className="absolute inset-0 flex items-end justify-center gap-0.5 pb-1.5 bg-black/30">
+              <span className="w-1 bg-rose-400 rounded-full animate-eq-1" style={{ minHeight: 4 }} />
+              <span className="w-1 bg-rose-300 rounded-full animate-eq-2" style={{ minHeight: 4 }} />
+              <span className="w-1 bg-rose-400 rounded-full animate-eq-3" style={{ minHeight: 4 }} />
             </div>
           )}
         </div>
 
+        {/* Song title + artist */}
         <div className="overflow-hidden min-w-0 flex-1">
           <h4
             onClick={() => setCurrentView('album')}
-            className="text-xs sm:text-sm font-semibold text-white truncate cursor-pointer hover:underline"
+            className="text-sm font-bold text-white truncate cursor-pointer leading-tight"
             title={currentSong.title}
           >
             {currentSong.title}
@@ -186,22 +194,15 @@ export default function BottomPlayer() {
                     a.name.toLowerCase().includes(primaryArtist) ||
                     primaryArtist.includes(a.name.toLowerCase())
                 );
-                if (match) {
-                  setSelectedArtistId(match.id);
-                }
+                if (match) setSelectedArtistId(match.id);
               }
               setCurrentView('artist');
             }}
-            className="text-[11px] sm:text-xs text-gray-400 truncate cursor-pointer hover:text-white transition"
+            className="text-[11px] text-gray-500 truncate cursor-pointer hover:text-gray-300 transition mt-0.5"
             title={currentSong.artist}
           >
             {currentSong.artist}
           </p>
-          {currentSong.lyrics && (
-            <p className="text-[10px] text-rose-400/90 truncate italic hidden md:block font-serif">
-              "{currentSong.lyrics}"
-            </p>
-          )}
         </div>
 
         {/* Desktop-only secondary buttons */}
@@ -232,127 +233,123 @@ export default function BottomPlayer() {
       </div>
 
       {/* Mobile-Only Quick Playback Controls */}
-      <div className="flex md:hidden items-center gap-1 sm:gap-1.5 flex-shrink-0 relative">
-        {/* Mobile Quick Features Floating Menu Trigger */}
+      <div className="flex md:hidden items-center gap-2 flex-shrink-0 relative">
+        {/* Sparkles / Features menu trigger */}
         <div className="relative">
           <button
             onClick={() => setMobileQuickMenuOpen((prev) => !prev)}
-            className={`p-1.5 rounded-lg transition active:scale-90 ${
-              mobileQuickMenuOpen ? 'text-rose-400 bg-white/10' : 'text-gray-400 hover:text-white'
-            }`}
+            className="w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-90"
+            style={mobileQuickMenuOpen
+              ? { background: 'rgba(255,45,85,0.15)', color: '#ff7090' }
+              : { background: 'rgba(255,255,255,0.05)', color: '#6b6b80' }}
             title="Features & Karaoke"
           >
-            <Sparkles size={17} />
+            <Sparkles size={16} />
           </button>
 
-          {/* Mobile Popover Menu for Features */}
+          {/* Mobile Popover – glassmorphism card */}
           {mobileQuickMenuOpen && (
-            <div className="absolute bottom-11 right-0 bg-[#181822]/95 backdrop-blur-2xl border border-white/15 rounded-2xl p-1.5 shadow-2xl z-50 flex flex-col gap-1 min-w-[155px] animate-fade-in">
+            <div
+              className="absolute bottom-11 right-0 rounded-2xl p-1.5 shadow-2xl z-50 flex flex-col gap-0.5 min-w-[160px] animate-fade-in"
+              style={{
+                background: 'rgba(16,16,24,0.97)',
+                backdropFilter: 'blur(24px)',
+                WebkitBackdropFilter: 'blur(24px)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05)',
+              }}
+            >
+              {[
+                { label: 'Live Lyrics', icon: Mic2, color: '#ff7090', action: () => { setLyricsOpen(true); setMobileQuickMenuOpen(false); } },
+                { label: '3D Vinyl', icon: Disc3, color: '#fbbf24', action: () => { setVinylVisualizerOpen(true); setMobileQuickMenuOpen(false); } },
+                { label: 'Party Room', icon: Radio, color: '#34d399', action: () => { setListenTogetherOpen(true); setMobileQuickMenuOpen(false); } },
+                { label: 'Share Story', icon: Share2, color: '#c084fc', action: () => { setShareStoryOpen(true); setMobileQuickMenuOpen(false); } },
+              ].map(({ label, icon: Icon, color, action }) => (
+                <button
+                  key={label}
+                  onClick={action}
+                  className="flex items-center gap-2.5 px-3 py-2.5 text-xs text-gray-300 rounded-xl transition active:scale-95 text-left"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.07)'; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = ''; }}
+                >
+                  <Icon size={15} style={{ color }} />
+                  <span className="font-medium">{label}</span>
+                </button>
+              ))}
+              <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '2px 8px' }} />
               <button
-                onClick={() => {
-                  setLyricsOpen(true);
-                  setMobileQuickMenuOpen(false);
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-white/10 rounded-xl transition text-left"
+                onClick={() => { setFocusModalOpen(true); setMobileQuickMenuOpen(false); }}
+                className="flex items-center gap-2.5 px-3 py-2.5 text-xs text-gray-300 rounded-xl transition active:scale-95 text-left"
+                onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.07)'; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = ''; }}
               >
-                <Mic2 size={15} className="text-rose-400" />
-                <span>Live Lyrics</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setVinylVisualizerOpen(true);
-                  setMobileQuickMenuOpen(false);
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-white/10 rounded-xl transition text-left"
-              >
-                <Disc3 size={15} className="text-amber-400" />
-                <span>3D Vinyl Mode</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setListenTogetherOpen(true);
-                  setMobileQuickMenuOpen(false);
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-white/10 rounded-xl transition text-left"
-              >
-                <Radio size={15} className="text-emerald-400" />
-                <span>Party Room</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setShareStoryOpen(true);
-                  setMobileQuickMenuOpen(false);
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-white/10 rounded-xl transition text-left"
-              >
-                <Share2 size={15} className="text-purple-400" />
-                <span>Share Story</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setFocusModalOpen(true);
-                  setMobileQuickMenuOpen(false);
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 text-xs text-gray-200 hover:text-white hover:bg-white/10 rounded-xl transition text-left border-t border-white/10 pt-2"
-              >
-                <Timer size={15} className="text-cyan-400" />
-                <span>Sleep Timer</span>
+                <Timer size={15} style={{ color: '#67e8f9' }} />
+                <span className="font-medium">Sleep Timer</span>
               </button>
             </div>
           )}
         </div>
 
-        <button
-          onClick={() => setQueueDrawerOpen((prev) => !prev)}
-          className="p-1.5 text-gray-400 hover:text-white transition active:scale-90"
-          title="Up Next Queue"
-        >
-          <ListMusic size={18} />
-        </button>
-
+        {/* Like button */}
         <button
           onClick={() => toggleLikeSong(currentSong.id, currentSong)}
-          className={`p-1.5 rounded-full transition-transform active:scale-90 ${
-            isLiked ? 'text-rose-500' : 'text-gray-400 hover:text-white'
-          }`}
+          className="w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-90"
+          style={isLiked
+            ? { color: '#ff2d55', background: 'rgba(255,45,85,0.12)' }
+            : { color: '#6b6b80', background: 'rgba(255,255,255,0.05)' }}
           title={isLiked ? 'Remove from Liked' : 'Save to Liked'}
         >
-          <Heart size={17} fill={isLiked ? 'currentColor' : 'none'} />
+          <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
         </button>
 
+        {/* Prev */}
         <button
           onClick={playPrev}
-          className="p-1 text-gray-400 hover:text-white transition active:scale-90"
-          title="Previous Track"
+          className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white transition active:scale-90"
+          title="Previous"
         >
-          <SkipBack size={17} />
+          <SkipBack size={18} />
         </button>
 
+        {/* Play/Pause – prominent rose glow button */}
         <button
           onClick={togglePlay}
           disabled={isBuffering && !isPlaying}
-          className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-transform active:scale-95"
+          className="w-10 h-10 rounded-full text-white flex items-center justify-center transition-transform active:scale-90"
+          style={{
+            background: 'linear-gradient(135deg, #ff2d55 0%, #c0003a 100%)',
+            boxShadow: isPlaying
+              ? '0 0 20px rgba(255,45,85,0.55), 0 4px 12px rgba(0,0,0,0.5)'
+              : '0 4px 16px rgba(255,45,85,0.35), 0 2px 8px rgba(0,0,0,0.5)',
+          }}
           title={isPlaying ? 'Pause' : 'Play'}
         >
           {isBuffering ? (
-            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
           ) : isPlaying ? (
-            <Pause size={15} fill="currentColor" />
+            <Pause size={18} fill="currentColor" />
           ) : (
-            <Play size={15} fill="currentColor" className="ml-0.5" />
+            <Play size={18} fill="currentColor" className="ml-0.5" />
           )}
         </button>
 
+        {/* Next */}
         <button
           onClick={playNext}
-          className="p-1 text-gray-400 hover:text-white transition active:scale-90"
-          title="Next Track"
+          className="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-white transition active:scale-90"
+          title="Next"
         >
-          <SkipForward size={17} />
+          <SkipForward size={18} />
+        </button>
+
+        {/* Next */}
+        <button
+          onClick={playNext}
+          className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-white transition active:scale-90"
+          title="Next"
+        >
+          <SkipForward size={18} />
         </button>
       </div>
 
