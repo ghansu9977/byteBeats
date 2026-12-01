@@ -5,6 +5,7 @@ import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
 import { useRain } from '@/context/RainContext';
 import { useFocus } from '@/context/FocusContext';
+import MobileNowPlayingModal from '@/components/player/MobileNowPlayingModal';
 import { formatTime } from '@/utils/formatters';
 import {
   Play,
@@ -58,6 +59,8 @@ export default function BottomPlayer() {
     playPrev,
     setQueueDrawerOpen,
   } = usePlayer();
+
+  const [isMobileNowPlayingOpen, setIsMobileNowPlayingOpen] = useState<boolean>(false);
 
   const {
     isSongLiked,
@@ -177,9 +180,16 @@ export default function BottomPlayer() {
         </div>
 
         {/* Song title + artist */}
-        <div className="overflow-hidden min-w-0 flex-1">
+        <div className="overflow-hidden min-w-0 flex-1" onClick={() => setIsMobileNowPlayingOpen(true)}>
           <h4
-            onClick={() => setCurrentView('album')}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (window.innerWidth < 768) {
+                setIsMobileNowPlayingOpen(true);
+              } else {
+                setCurrentView('album');
+              }
+            }}
             className="text-sm font-bold text-white truncate cursor-pointer leading-tight"
             title={currentSong.title}
           >
@@ -591,6 +601,11 @@ export default function BottomPlayer() {
           />
         </div>
       </div>
+
+      <MobileNowPlayingModal
+        isOpen={isMobileNowPlayingOpen}
+        onClose={() => setIsMobileNowPlayingOpen(false)}
+      />
     </div>
   );
 }

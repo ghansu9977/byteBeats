@@ -116,19 +116,75 @@ export default function LyricsModal() {
   const [fontSize, setFontSize] = useState<'normal' | 'large' | 'huge'>('large');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const [liveLyrics, setLiveLyrics] = useState<LyricLine[] | null>(null);
   const userScrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const activeLineRef = useRef<HTMLParagraphElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // Fetch real synced/plain lyrics from lrclib.net when song changes
+  useEffect(() => {
+    if (!currentSong || !isLyricsOpen) return;
+    setLiveLyrics(null);
+    const controller = new AbortController();
+
+    const cleanTitle = currentSong.title
+      .replace(/\(.*?\)|\[.*?\]|\|.*$/g, '')
+      .replace(/official\s*(video|audio|music\s*video)|full\s*song|lyrics/gi, '')
+      .trim();
+
+    fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanTitle || currentSong.title)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items) => {
+        if (!Array.isArray(items) || items.length === 0) return;
+        const match = items.find((i: any) => i.syncedLyrics) || items.find((i: any) => i.plainLyrics);
+        if (!match) return;
+
+        if (match.syncedLyrics) {
+          const parsed: LyricLine[] = [];
+          for (const line of String(match.syncedLyrics).split('\n')) {
+            const m = line.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
+            if (m && m[3]?.trim()) {
+              parsed.push({
+                time: parseInt(m[1], 10) * 60 + parseFloat(m[2]),
+                text: m[3].trim(),
+              });
+            }
+          }
+          if (parsed.length > 0) {
+            setLiveLyrics(parsed);
+            return;
+          }
+        }
+
+        if (match.plainLyrics) {
+          const lines = String(match.plainLyrics)
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean);
+          if (lines.length > 0) {
+            const totalDur = duration || 240;
+            const step = Math.max(4, totalDur / (lines.length + 1));
+            setLiveLyrics(lines.map((text, idx) => ({ time: Math.floor((idx + 1) * step), text })));
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [currentSong?.id, currentSong?.title, isLyricsOpen]);
+
   const lyrics = useMemo(() => {
     if (!currentSong) return [];
+    if (liveLyrics && liveLyrics.length > 0) return liveLyrics;
     return generateSyncedLyrics(
       currentSong.title,
       currentSong.artist,
       duration || 240,
       currentSong.lyrics
     );
-  }, [currentSong, duration]);
+  }, [currentSong, duration, liveLyrics]);
 
   // Find active line index
   const activeIndex = useMemo(() => {

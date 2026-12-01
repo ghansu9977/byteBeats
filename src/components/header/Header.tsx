@@ -33,6 +33,13 @@ export default function Header() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
+  const [isInsideApp, setIsInsideApp] = useState(false);
+
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && /;\s*wv\)|ByteBeatsApp/i.test(navigator.userAgent)) {
+      setIsInsideApp(true);
+    }
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLFormElement>(null);
@@ -489,14 +496,16 @@ export default function Header() {
             <span className="hidden lg:inline">Rain</span>
           </button>
 
-          {/* Download Android App Button (Icon-only compact) */}
-          <button
-            onClick={() => setDownloadAppOpen(true)}
-            className="p-2 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95"
-            title="Download Android App (.APK)"
-          >
-            <Smartphone size={15} />
-          </button>
+          {/* Download Android App Button (Icon-only compact, hidden inside APK) */}
+          {!isInsideApp && (
+            <button
+              onClick={() => setDownloadAppOpen(true)}
+              className="p-2 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95"
+              title="Download Android App (.APK)"
+            >
+              <Smartphone size={15} />
+            </button>
+          )}
 
           {/* Play YouTube Link / Playlist Button */}
           <button
