@@ -698,7 +698,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
+
+    // Keep mobile screen awake while music is playing (prevents auto-lock)
+    let wakeLock: any = null;
+    if (isPlaying && 'wakeLock' in navigator) {
+      (navigator as any).wakeLock.request('screen').then((wl: any) => {
+        wakeLock = wl;
+      }).catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+      }
+    };
   }, [isPlaying]);
 
   // Browser Media Session API (Lock-screen & OS media key controls)
