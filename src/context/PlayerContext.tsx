@@ -665,8 +665,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPlaying, isMuted, currentTime, duration]);
 
-  // Mobile Lock-Screen / Background Tab Auto-Resume for YouTube IFrame
+  // Mobile Lock-Screen / Background Tab Auto-Resume + Silent Audio Keep-Alive
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (!silentAudioRef.current) {
+      // Tiny 0.5s silent WAV data URI to keep mobile browser audio session alive
+      const silentWav =
+        'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const audio = new Audio(silentWav);
+      audio.loop = true;
+      audio.volume = 0.01;
+      silentAudioRef.current = audio;
+    }
+
+    if (isPlaying) {
+      silentAudioRef.current.play().catch(() => {});
+    } else {
+      silentAudioRef.current.pause();
+    }
+
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden' && isPlaying && playerRef.current) {
         setTimeout(() => {
