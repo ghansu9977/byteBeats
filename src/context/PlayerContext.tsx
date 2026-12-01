@@ -665,6 +665,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPlaying, isMuted, currentTime, duration]);
 
+  // Mobile Lock-Screen / Background Tab Auto-Resume for YouTube IFrame
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden' && isPlaying && playerRef.current) {
+        setTimeout(() => {
+          try {
+            if (typeof playerRef.current?.playVideo === 'function') {
+              playerRef.current.playVideo();
+            }
+          } catch {}
+        }, 250);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [isPlaying]);
+
   // Browser Media Session API (Lock-screen & OS media key controls)
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !currentSong) return;
