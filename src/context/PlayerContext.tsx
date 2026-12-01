@@ -94,6 +94,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const errorSkipCountRef = useRef<number>(0);
   const consecutiveErrorTimerRef = useRef<NodeJS.Timeout | null>(null);
   const playNextRef = useRef<() => void>(() => {});
+  const htmlAudioRef = useRef<HTMLAudioElement | null>(null);
+  const usingHtmlAudioRef = useRef<boolean>(false);
 
   const clearPlaybackAlert = useCallback(() => {
     if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
@@ -420,18 +422,64 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         .catch((err) => console.warn('Could not load related tracks', err));
     }
 
-    if (isPlayerReady && playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
-      try {
-        playerRef.current.loadVideoById(song.youtubeId);
-        setIsPlaying(true);
-      } catch (err) {
-        console.warn('Error loading video by ID:', err);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+
+    const fallbackToYouTube = () => {
+      usingHtmlAudioRef.current = false;
+      if (htmlAudioRef.current) {
+        htmlAudioRef.current.pause();
+        htmlAudioRef.current.src = '';
+      }
+      if (isPlayerReady && playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
+        try {
+          playerRef.current.loadVideoById(song.youtubeId);
+          setIsPlaying(true);
+        } catch (err) {
+          console.warn('Error loading video by ID:', err);
+          pendingSongRef.current = song;
+        }
+      } else {
         pendingSongRef.current = song;
       }
-    } else {
-      // Store song to immediately play when YouTube API onReady triggers
-      pendingSongRef.current = song;
+    };
+
+    if (isMobile) {
+      fetch(`/api/audio-stream?id=${encodeURIComponent(song.youtubeId)}`)
+        .then((r) => (r.ok ? r.json() : { url: null }))
+        .then((data) => {
+          if (data?.url) {
+            try {
+              if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
+                playerRef.current.pauseVideo();
+              }
+            } catch {}
+            if (!htmlAudioRef.current) {
+              const audio = new Audio();
+              audio.onended = () => playNextRef.current();
+              audio.ontimeupdate = () => {
+                if (!isSeekingRef.current && usingHtmlAudioRef.current) {
+                  setCurrentTime(audio.currentTime || 0);
+                  if (audio.duration && !isNaN(audio.duration)) setDuration(audio.duration);
+                }
+              };
+              audio.onerror = () => fallbackToYouTube();
+              htmlAudioRef.current = audio;
+            }
+            usingHtmlAudioRef.current = true;
+            htmlAudioRef.current.src = data.url;
+            htmlAudioRef.current.play().then(() => {
+              setIsPlaying(true);
+              setIsBuffering(false);
+            }).catch(() => fallbackToYouTube());
+          } else {
+            fallbackToYouTube();
+          }
+        })
+        .catch(() => fallbackToYouTube());
+      return;
     }
+
+    fallbackToYouTube();
   }, [queue, isPlayerReady]);
 
   const playDirectYouTubeId = useCallback((youtubeId: string, title?: string, artist?: string) => {
@@ -485,6 +533,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const togglePlay = () => {
+    if (usingHtmlAudioRef.current && htmlAudioRef.current) {
+      if (isPlaying) {
+        htmlAudioRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        htmlAudioRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      }
+      return;
+    }
     if (!playerRef.current) return;
     if (isPlaying) {
       playerRef.current.pauseVideo();
@@ -496,6 +554,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const pause = () => {
+    if (usingHtmlAudioRef.current && htmlAudioRef.current) {
+      htmlAudioRef.current.pause();
+      setIsPlaying(false);
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
       playerRef.current.pauseVideo();
       setIsPlaying(false);
@@ -503,6 +566,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const play = () => {
+    if (usingHtmlAudioRef.current && htmlAudioRef.current) {
+      htmlAudioRef.current.play().catch(() => {});
+      setIsPlaying(true);
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.playVideo === 'function') {
       playerRef.current.playVideo();
       setIsPlaying(true);
@@ -511,6 +579,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekTo = (seconds: number) => {
     setCurrentTime(seconds);
+    if (usingHtmlAudioRef.current && htmlAudioRef.current) {
+      htmlAudioRef.current.currentTime = seconds;
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
       playerRef.current.seekTo(seconds, true);
     }
