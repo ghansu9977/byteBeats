@@ -58,80 +58,12 @@ const ROUTINE_SCHEDULES: RoutineSchedule[] = [
 export default function SmartNotificationManager() {
   const { playSong } = usePlayer();
   const { isSongLiked } = useMusic();
-  const [permission, setPermission] = useState<NotificationPermission>('default');
-  const [bannerVisible, setBannerVisible] = useState<boolean>(false);
   const [activeToast, setActiveToast] = useState<RoutineSchedule | null>(null);
   const lastTriggeredDateRef = useRef<Record<string, string>>({});
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-
-    setPermission(Notification.permission);
-
-    // If permission is default and user hasn't explicitly dismissed the banner before
-    const dismissed = localStorage.getItem('bytebeats_notif_dismissed');
-    if (Notification.permission === 'default' && !dismissed) {
-      const timer = setTimeout(() => {
-        setBannerVisible(true);
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  const requestNotificationPermission = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-
-    try {
-      const res = await Notification.requestPermission();
-      setPermission(res);
-      setBannerVisible(false);
-
-      if (res === 'granted') {
-        // Send a celebratory welcome notification
-        sendNativeNotification({
-          id: 'welcome',
-          hour: 0,
-          minute: 0,
-          title: '✨ Smart Music Alerts On!',
-          body: 'Subah ki chai aur shaam ki chhutti par aapko perfect gaane milenge!',
-          icon: '🎵',
-          vibeTag: 'chai',
-        });
-      }
-    } catch (e) {
-      console.warn('Could not request notification permission', e);
-    }
-  };
-
-  const dismissBanner = () => {
-    setBannerVisible(false);
-    localStorage.setItem('bytebeats_notif_dismissed', 'true');
-  };
-
   const sendNativeNotification = useCallback((routine: RoutineSchedule) => {
     if (typeof window === 'undefined') return;
 
-    // Show native system notification if permitted
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        const notif = new Notification(routine.title, {
-          body: routine.body,
-          icon: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=192&h=192&fit=crop&q=80',
-          badge: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=96&h=96&fit=crop&q=80',
-          tag: routine.id,
-        });
-
-        notif.onclick = () => {
-          window.focus();
-          handlePlayRoutine(routine);
-          notif.close();
-        };
-      } catch (err) {
-        console.warn('Error displaying system notification:', err);
-      }
-    }
-
-    // Also display in-app interactive notification pill
+    // Display in-app interactive notification pill
     setActiveToast(routine);
     setTimeout(() => {
       setActiveToast((prev) => (prev?.id === routine.id ? null : prev));
@@ -185,49 +117,7 @@ export default function SmartNotificationManager() {
 
   return (
     <>
-      {/* 1. In-App Floating Notification Banner (Opt-In Permission) */}
-      {bannerVisible && permission === 'default' && (
-        <div className="fixed bottom-24 sm:bottom-28 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 bg-[#14141e]/95 backdrop-blur-2xl border border-white/10 rounded-2xl p-4 shadow-2xl animate-fade-in text-white select-none">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center flex-shrink-0 text-white shadow-lg shadow-amber-500/20">
-              <Coffee size={20} />
-            </div>
-            <div className="flex-1 min-w-0 pr-4">
-              <h4 className="text-xs font-bold text-white tracking-tight flex items-center gap-1.5">
-                <span>Chai & Office Music Alerts</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              </h4>
-              <p className="text-[11px] text-gray-300 mt-0.5 leading-snug">
-                Subah ki chai aur shaam ko office se nikalte waqt perfect gaano ka notification chahiye?
-              </p>
-            </div>
-            <button
-              onClick={dismissBanner}
-              className="p-1 text-gray-400 hover:text-white rounded-lg transition"
-            >
-              <X size={15} />
-            </button>
-          </div>
-
-          <div className="mt-3 flex items-center justify-end gap-2 pt-2 border-t border-white/5">
-            <button
-              onClick={dismissBanner}
-              className="px-3 py-1.5 text-xs text-gray-400 hover:text-white transition"
-            >
-              Baad Mein
-            </button>
-            <button
-              onClick={requestNotificationPermission}
-              className="px-4 py-1.5 bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white text-xs font-bold rounded-xl shadow-md transition active:scale-95 flex items-center gap-1.5"
-            >
-              <Bell size={13} />
-              <span>Haan, On Karo</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Real-Time Dynamic In-App Alert Pill When Chai / Office Time Hits */}
+      {/* Real-Time Dynamic In-App Alert Pill When Chai / Office Time Hits */}
       {activeToast && (
         <div
           onClick={() => handlePlayRoutine(activeToast)}

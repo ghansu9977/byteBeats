@@ -339,6 +339,22 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setCurrentTime(0);
     setIsBuffering(true);
 
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
+        playerRef.current.pauseVideo();
+      }
+      (window as any).ByteBeatsAudio.postMessage(
+        JSON.stringify({
+          action: 'play',
+          youtubeId: song.youtubeId,
+          title: song.title,
+          artist: song.artist,
+          cover: song.cover,
+        })
+      );
+      setIsPlaying(true);
+    }
+
     // Save to Recently Played (max 15, lightweight localStorage)
     setRecentlyPlayed((prev) => {
       const updated = [song, ...prev.filter((s) => s.youtubeId !== song.youtubeId)].slice(0, 15);
@@ -486,6 +502,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const togglePlay = () => {
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      (window as any).ByteBeatsAudio.postMessage(
+        JSON.stringify({ action: isPlaying ? 'pause' : 'resume' })
+      );
+      setIsPlaying(!isPlaying);
+      return;
+    }
     if (!playerRef.current) return;
     if (isPlaying) {
       playerRef.current.pauseVideo();
@@ -497,6 +520,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const pause = () => {
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'pause' }));
+      setIsPlaying(false);
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
       playerRef.current.pauseVideo();
       setIsPlaying(false);
@@ -504,6 +532,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const play = () => {
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'resume' }));
+      setIsPlaying(true);
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.playVideo === 'function') {
       playerRef.current.playVideo();
       setIsPlaying(true);
@@ -512,6 +545,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekTo = (seconds: number) => {
     setCurrentTime(seconds);
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'seek', seconds }));
+      return;
+    }
     if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
       playerRef.current.seekTo(seconds, true);
     }
@@ -519,6 +556,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const setVolume = (vol: number) => {
     setVolumeState(vol);
+    if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
+      (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'setVolume', volume: vol }));
+    }
     if (playerRef.current && typeof playerRef.current.setVolume === 'function') {
       playerRef.current.setVolume(vol);
     }
