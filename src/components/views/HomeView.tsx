@@ -35,8 +35,11 @@ export default function HomeView() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [dailyTop25, setDailyTop25] = useState<Song[]>([]);
   const [isDailyLoading, setIsDailyLoading] = useState<boolean>(true);
+  const [liveBollywood, setLiveBollywood] = useState<Song[]>([]);
+  const [livePunjabi, setLivePunjabi] = useState<Song[]>([]);
+  const [liveHindi, setLiveHindi] = useState<Song[]>([]);
 
-  // Fetch Daily Trending Top 25 songs
+  // Fetch Daily Trending Top 25 songs + Live YouTube Bollywood, Punjabi & Hindi songs
   useEffect(() => {
     let isMounted = true;
     fetch('/api/trending-daily')
@@ -52,6 +55,17 @@ export default function HomeView() {
       .finally(() => {
         if (isMounted) setIsDailyLoading(false);
       });
+
+    Promise.all([
+      fetch('/api/search?q=' + encodeURIComponent('latest bollywood hits')).then((r) => r.json()).catch(() => null),
+      fetch('/api/search?q=' + encodeURIComponent('latest punjabi hits')).then((r) => r.json()).catch(() => null),
+      fetch('/api/search?q=' + encodeURIComponent('hindi romantic hits')).then((r) => r.json()).catch(() => null),
+    ]).then(([bolly, punjabi, hindi]) => {
+      if (!isMounted) return;
+      if (bolly?.results?.length) setLiveBollywood(bolly.results);
+      if (punjabi?.results?.length) setLivePunjabi(punjabi.results);
+      if (hindi?.results?.length) setLiveHindi(hindi.results);
+    });
 
     return () => {
       isMounted = false;
@@ -76,18 +90,17 @@ export default function HomeView() {
   };
 
   // 1. Trending Songs
-  const trendingSongs = CURATED_SONGS.slice(0, 30);
+  // 1. Trending Songs (Live from YouTube Daily Top 25)
+  const trendingSongs = dailyTop25;
 
-  // 2. New 2024-2025 Blockbuster Releases
-  const newReleases = CURATED_SONGS.filter(
-    (s) => s.releaseYear === 2024 || s.releaseYear === 2023
-  );
+  // 2. Live Hindi Hits
+  const newReleases = liveHindi;
 
-  // 3. Bollywood Hits
-  const bollywoodSongs = CURATED_SONGS.filter((s) => s.genre === 'Bollywood');
+  // 3. Bollywood Hits (Live from YouTube)
+  const bollywoodSongs = liveBollywood;
 
-  // 4. Punjabi Bangers
-  const punjabiSongs = CURATED_SONGS.filter((s) => s.genre === 'Punjabi');
+  // 4. Punjabi Bangers (Live from YouTube)
+  const punjabiSongs = livePunjabi;
 
   // 5. Late Night & Lo-Fi
   const lofiSongs = CURATED_SONGS.filter(

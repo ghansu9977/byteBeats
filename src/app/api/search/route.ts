@@ -75,9 +75,15 @@ export async function GET(request: Request) {
       if (jsonStr) {
         try {
           const data = JSON.parse(jsonStr);
-          const contents =
-            data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents?.[0]
-              ?.itemSectionRenderer?.contents || [];
+          const sections =
+            data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+
+          const contents: any[] = [];
+          for (const sec of sections) {
+            if (sec?.itemSectionRenderer?.contents) {
+              contents.push(...sec.itemSectionRenderer.contents);
+            }
+          }
 
           for (const item of contents) {
             const video = item.videoRenderer;
@@ -175,7 +181,27 @@ export async function GET(request: Request) {
     }
   }
 
-  // Combine local matches + live YouTube results
-  const combined = [...localResults, ...ytSongs];
+  // 4. Filter out copyright/embed-restricted YouTube videos via oEmbed so they are not shown
+  const checkEmbeddable = async (song: any): Promise<boolean> => {
+    if (!song.youtubeId) return false;
+    try {
+      const c = new AbortController();
+      const t = setTimeout(() => c.abort(), 1500);
+      const r = await fetch(
+        `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(song.youtubeId)}&format=json`,
+        { signal: c.signal }
+      );
+      clearTimeout(t);
+      return r.ok;
+    } catch {
+      return true; // Keep if network check times out
+    }
+  };
+
+  const ytChecks = await Promise.all(ytSongs.slice(0, 20).map(checkEmbeddable));
+  const playableYtSongs = ytSongs.slice(0, 20).filter((_, idx) => ytChecks[idx]);
+
+  // Combine local matches + verified playable YouTube results
+  const combined = [...localResults, ...playableYtSongs];
   return NextResponse.json({ results: combined });
 }

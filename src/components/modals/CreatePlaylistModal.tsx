@@ -11,6 +11,7 @@ export default function CreatePlaylistModal() {
     setCreatePlaylistOpen,
     createPlaylist,
     importYouTubePlaylist,
+    addSongToPlaylist,
     setSelectedPlaylistId,
     setCurrentView,
   } = useMusic();
@@ -21,6 +22,7 @@ export default function CreatePlaylistModal() {
   const [description, setDescription] = useState('');
   const [ytUrl, setYtUrl] = useState('');
   const [error, setError] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
 
   if (!isCreatePlaylistOpen) return null;
 
@@ -32,20 +34,44 @@ export default function CreatePlaylistModal() {
     resetAndClose(pl.id);
   };
 
-  const handleYouTubeSubmit = (e: React.FormEvent) => {
+  const handleYouTubeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsImporting(true);
 
-    const pl = importYouTubePlaylist(ytUrl, title.trim() || undefined, description.trim() || undefined);
-    if (!pl) {
-      setError('Please enter a valid YouTube playlist URL containing "?list=..." or a playlist ID (starting with PL...).');
-      return;
-    }
+    try {
+      const res = await fetch(`/api/youtube-playlist?list=${encodeURIComponent(ytUrl)}`);
+      const data = await res.json();
 
-    if (pl.youtubePlaylistId) {
-      playDirectYouTubePlaylist(pl.youtubePlaylistId, pl.title);
+      if (!res.ok || !data.listId) {
+        setError(data.error || 'Please enter a valid YouTube playlist URL containing "?list=..." or a playlist ID.');
+        setIsImporting(false);
+        return;
+      }
+
+      const finalTitle = title.trim() || data.title || 'YouTube Playlist';
+      const pl = importYouTubePlaylist(ytUrl, finalTitle, description.trim() || undefined);
+      if (!pl) {
+        setError('Could not import this playlist. Please check the URL.');
+        setIsImporting(false);
+        return;
+      }
+
+      if (Array.isArray(data.songs)) {
+        for (const song of data.songs) {
+          addSongToPlaylist(pl.id, song);
+        }
+      }
+
+      if (pl.youtubePlaylistId && (!data.songs || data.songs.length === 0)) {
+        playDirectYouTubePlaylist(pl.youtubePlaylistId, pl.title);
+      }
+      resetAndClose(pl.id);
+    } catch {
+      setError('Failed to fetch YouTube playlist. Please try again.');
+    } finally {
+      setIsImporting(false);
     }
-    resetAndClose(pl.id);
   };
 
   const resetAndClose = (playlistId: string) => {

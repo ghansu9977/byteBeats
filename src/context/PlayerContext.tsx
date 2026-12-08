@@ -291,6 +291,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
             triggerAlert(alertMsg, 3500);
 
+            // Remove the restricted/broken track from queue so it is not shown or replayed
+            const failedVideoId = playerRef.current?.getVideoData?.()?.video_id;
+            if (failedVideoId) {
+              setQueue((prev) => prev.filter((s) => s.youtubeId !== failedVideoId));
+            }
+
             // Auto-advance safely to next track
             setTimeout(() => {
               playNextRef.current();
@@ -424,13 +430,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         .then((data) => {
           if (data && data.results && data.results.length > 0) {
             setQueue((prevQueue) => {
-              // PRESERVE the entire existing user search results/queue!
-              // Filter out duplicate IDs
+              // Insert related songs right after the currently playing song (YouTube-style Up Next)
+              const currentIdx = prevQueue.findIndex(
+                (p) => p.id === song.id || p.youtubeId === song.youtubeId
+              );
               const newItems = (data.results as Song[]).filter(
                 (r) => !prevQueue.some((p) => p.id === r.id || p.youtubeId === r.youtubeId)
               );
               if (newItems.length === 0) return prevQueue;
-              return [...prevQueue, ...newItems];
+              if (currentIdx === -1) return [...prevQueue, ...newItems];
+              return [
+                ...prevQueue.slice(0, currentIdx + 1),
+                ...newItems,
+                ...prevQueue.slice(currentIdx + 1),
+              ];
             });
           }
         })

@@ -208,5 +208,24 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ results: distinctSongs });
+  const checkEmbeddable = async (song: Song): Promise<boolean> => {
+    if (!song.youtubeId) return false;
+    try {
+      const c = new AbortController();
+      const t = setTimeout(() => c.abort(), 1500);
+      const r = await fetch(
+        `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(song.youtubeId)}&format=json`,
+        { signal: c.signal }
+      );
+      clearTimeout(t);
+      return r.ok;
+    } catch {
+      return true;
+    }
+  };
+
+  const checks = await Promise.all(distinctSongs.map(checkEmbeddable));
+  const playableSongs = distinctSongs.filter((_, idx) => checks[idx]);
+
+  return NextResponse.json({ results: playableSongs });
 }

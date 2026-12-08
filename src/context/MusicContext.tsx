@@ -118,6 +118,41 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.warn('Could not read from localStorage', e);
     }
+
+    // Hydrate default playlists with live YouTube songs
+    const ytPlaylistQueries = [
+      { id: 'yt-bollywood-hits', title: 'Bollywood Hits (YouTube)', desc: 'Top trending Bollywood songs live from YouTube', q: 'latest bollywood hits' },
+      { id: 'yt-punjabi-bangers', title: 'Punjabi Bangers (YouTube)', desc: 'High-energy Punjabi tracks live from YouTube', q: 'latest punjabi hits' },
+      { id: 'yt-hindi-romantic', title: 'Hindi Romantic (YouTube)', desc: 'Soulful Hindi love songs live from YouTube', q: 'hindi romantic hits' },
+      { id: 'yt-lofi-chill', title: 'Lo-Fi & Chill (YouTube)', desc: 'Relaxing late night beats live from YouTube', q: 'hindi lofi chill songs' },
+    ];
+
+    Promise.all(
+      ytPlaylistQueries.map((item) =>
+        fetch(`/api/search?q=${encodeURIComponent(item.q)}`)
+          .then((r) => r.json())
+          .then((data) => ({ item, songs: (data?.results || []) as Song[] }))
+          .catch(() => ({ item, songs: [] as Song[] }))
+      )
+    ).then((results) => {
+      const livePlaylists: Playlist[] = results
+        .filter((r) => r.songs.length > 0)
+        .map(({ item, songs }) => ({
+          id: item.id,
+          title: item.title,
+          description: item.desc,
+          cover: songs[0].cover,
+          songs: songs.slice(0, 15),
+          isUserCreated: false,
+        }));
+
+      if (livePlaylists.length > 0) {
+        setPlaylists((prev) => {
+          const userCreated = prev.filter((p) => p.isUserCreated);
+          return [...userCreated, ...livePlaylists];
+        });
+      }
+    });
   }, []);
 
   // Save to localStorage when state updates
