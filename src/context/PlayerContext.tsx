@@ -274,22 +274,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
             // Guard against infinite skipping storm
             if (errorSkipCountRef.current > 3) {
-              triggerAlert('Multiple tracks restricted for playback by YouTube. Please pick another song or artist.', 5000);
               setIsPlaying(false);
               errorSkipCountRef.current = 0;
               return;
             }
-
-            let alertMsg = 'Unable to stream this track on YouTube.';
-            if (event.data === 101 || event.data === 150) {
-              alertMsg = 'This track is restricted by copyright owner for external embeds. Playing next song...';
-            } else if (event.data === 100) {
-              alertMsg = 'Track not found or removed on YouTube. Playing next song...';
-            } else if (event.data === 2) {
-              alertMsg = 'Invalid YouTube video ID. Playing next song...';
-            }
-
-            triggerAlert(alertMsg, 3500);
 
             // Remove the restricted/broken track from queue so it is not shown or replayed
             const failedVideoId = playerRef.current?.getVideoData?.()?.video_id;
@@ -297,10 +285,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               setQueue((prev) => prev.filter((s) => s.youtubeId !== failedVideoId));
             }
 
-            // Auto-advance safely to next track
+            // Auto-advance silently to next track
             setTimeout(() => {
               playNextRef.current();
-            }, 1200);
+            }, 600);
           },
         },
       });
