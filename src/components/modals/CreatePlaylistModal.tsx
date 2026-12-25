@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { X, Sparkles, ListMusic, Video, Play, Plus } from 'lucide-react';
@@ -23,6 +23,36 @@ export default function CreatePlaylistModal() {
   const [ytUrl, setYtUrl] = useState('');
   const [error, setError] = useState('');
   const [isImporting, setIsImporting] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const isValidYouTubePlaylistInput = (url: string): boolean => {
+    const trimmed = url.trim();
+    return /^(PL|RD|OLAK5uy_)[a-zA-Z0-9_-]{8,}$/i.test(trimmed) || /[?&]list=([a-zA-Z0-9_-]+)/i.test(trimmed);
+  };
+
+  const handleClose = () => {
+    setTitle('');
+    setDescription('');
+    setYtUrl('');
+    setError('');
+    setMode('custom');
+    setCreatePlaylistOpen(false);
+  };
+
+  useEffect(() => {
+    if (!isCreatePlaylistOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [isCreatePlaylistOpen]);
 
   if (!isCreatePlaylistOpen) return null;
 
@@ -84,11 +114,24 @@ export default function CreatePlaylistModal() {
     setCurrentView('playlist-detail');
   };
 
+  const isYtPlaylistValid = isValidYouTubePlaylistInput(ytUrl);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
-      <div className="w-full max-w-md bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+      onClick={handleClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-playlist-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative"
+      >
         <button
-          onClick={() => setCreatePlaylistOpen(false)}
+          onClick={handleClose}
+          aria-label="Close Create Playlist dialog"
           className="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg transition"
         >
           <X size={20} />
@@ -98,7 +141,7 @@ export default function CreatePlaylistModal() {
           <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-500 flex items-center justify-center">
             <Sparkles size={18} />
           </div>
-          <h3 className="text-lg font-bold text-white">Create / Import Playlist</h3>
+          <h3 id="create-playlist-modal-title" className="text-lg font-bold text-white">Create / Import Playlist</h3>
         </div>
 
         {/* Tab switch */}
@@ -197,6 +240,11 @@ export default function CreatePlaylistModal() {
               <p className="text-[11px] text-gray-400 mt-1">
                 Directly imports any public YouTube music playlist into your ByteBeats library.
               </p>
+              {ytUrl.trim() && !isYtPlaylistValid && (
+                <p className="text-[11px] text-amber-400 mt-1">
+                  Enter a valid YouTube playlist URL (with ?list=...) or playlist ID starting with PL, RD, or OLAK5uy_.
+                </p>
+              )}
             </div>
 
             <div>
@@ -221,15 +269,15 @@ export default function CreatePlaylistModal() {
             <div className="pt-2 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setCreatePlaylistOpen(false)}
+                onClick={handleClose}
                 className="px-4 py-2 text-xs text-gray-400 hover:text-white transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={!ytUrl.trim()}
-                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-xl shadow-lg shadow-rose-600/30 transition-all active:scale-95 flex items-center gap-1.5"
+                disabled={!isYtPlaylistValid || isImporting}
+                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-lg shadow-rose-600/30 transition-all active:scale-95 flex items-center gap-1.5"
               >
                 <Plus size={14} />
                 <span>Import & Save</span>

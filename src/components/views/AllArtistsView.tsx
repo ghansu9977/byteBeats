@@ -10,12 +10,14 @@ export default function AllArtistsView() {
   const { allArtists, setSelectedArtistId, setCurrentView } = useMusic();
   const { playSong } = usePlayer();
   const [filterText, setFilterText] = useState('');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const displayedArtists = filterText.trim()
+  const trimmedFilter = filterText.trim().toLowerCase();
+  const displayedArtists = trimmedFilter
     ? allArtists.filter(
         (a) =>
-          a.name.toLowerCase().includes(filterText.toLowerCase()) ||
-          a.role.toLowerCase().includes(filterText.toLowerCase())
+          a.name.toLowerCase().includes(trimmedFilter) ||
+          a.role.toLowerCase().includes(trimmedFilter)
       )
     : allArtists;
 
@@ -56,12 +58,28 @@ export default function AllArtistsView() {
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Search artists by name..."
+            aria-label="Search artists by name"
             className="w-full bg-[#181822] border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-rose-500 transition"
           />
         </div>
       </div>
 
-      {/* Responsive Artists Grid */}
+      {/* Empty State */}
+      {displayedArtists.length === 0 ? (
+        <div className="p-10 text-center bg-[#15151d] border border-white/5 rounded-3xl space-y-3">
+          <p className="text-base font-bold text-white">No artists found</p>
+          <p className="text-xs text-gray-400">
+            No artists matched &quot;{filterText.trim()}&quot;. Try a different name or clear your search.
+          </p>
+          <button
+            onClick={() => setFilterText('')}
+            className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition"
+          >
+            Clear search
+          </button>
+        </div>
+      ) : (
+      /* Responsive Artists Grid */
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
         {displayedArtists.map((artist) => (
           <TiltCard
@@ -70,13 +88,25 @@ export default function AllArtistsView() {
             className="group bg-[#15151d] hover:bg-[#1e1e29] border border-white/5 hover:border-rose-500/40 p-4 rounded-3xl flex flex-col items-center text-center cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 relative"
           >
             {/* Avatar with Play Overlay */}
-            <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden mb-3.5 border-2 border-white/10 group-hover:border-rose-500/60 shadow-xl group-hover:scale-105 transition-transform duration-300 bg-[#222]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
+            <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden mb-3.5 border-2 border-white/10 group-hover:border-rose-500/60 shadow-xl group-hover:scale-105 transition-transform duration-300 bg-[#222] flex items-center justify-center">
+              {failedImages[artist.id] ? (
+                <span className="text-2xl font-black text-rose-400 select-none">
+                  {artist.name.slice(0, 2).toUpperCase()}
+                </span>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={artist.avatar}
+                  alt={artist.name}
+                  onError={() => setFailedImages((prev) => ({ ...prev, [artist.id]: true }))}
+                  className="w-full h-full object-cover"
+                />
+              )}
 
               {/* Play Button Overlay */}
               <button
                 onClick={(e) => handlePlayArtistTop(e, artist)}
+                aria-label={`Play Top Songs by ${artist.name}`}
                 className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition shadow-lg"
                 title={`Play Top Songs by ${artist.name}`}
               >
@@ -87,9 +117,12 @@ export default function AllArtistsView() {
             </div>
 
             {/* Info */}
-            <div className="w-full">
-              <h3 className="text-sm font-bold text-white truncate group-hover:text-rose-400 transition flex items-center justify-center gap-1">
-                <span>{artist.name}</span>
+            <div className="w-full min-w-0">
+              <h3
+                className="text-sm font-bold text-white group-hover:text-rose-400 transition flex items-center justify-center gap-1 min-w-0"
+                title={artist.name}
+              >
+                <span className="truncate">{artist.name}</span>
                 <CheckCircle2 size={13} className="text-rose-500 flex-shrink-0" />
               </h3>
               <p className="text-[11px] text-gray-400 truncate mt-0.5">{artist.role}</p>
@@ -101,6 +134,7 @@ export default function AllArtistsView() {
           </TiltCard>
         ))}
       </div>
+      )}
     </div>
   );
 }

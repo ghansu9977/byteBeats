@@ -29,6 +29,7 @@ import {
   Radio,
   Share2,
   Sparkles,
+  ListPlus,
 } from 'lucide-react';
 
 export default function BottomPlayer() {
@@ -72,6 +73,7 @@ export default function BottomPlayer() {
     setVinylVisualizerOpen,
     setListenTogetherOpen,
     setShareStoryOpen,
+    setAddToPlaylistSong,
   } = useMusic();
   const { isRainActive, toggleRain } = useRain();
   const {
@@ -96,7 +98,7 @@ export default function BottomPlayer() {
 
   return (
     <div
-      className="fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2 right-2 lg:left-0 lg:right-0 h-16 sm:h-16 lg:h-20 backdrop-blur-2xl border border-white/[0.09] lg:border-t lg:border-x-0 lg:border-b-0 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 select-none transition-all duration-300"
+      className="fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-2 right-2 lg:left-0 lg:right-0 h-16 sm:h-16 lg:h-20 backdrop-blur-2xl border border-white/[0.09] lg:border-t lg:border-x-0 lg:border-b-0 rounded-2xl lg:rounded-none px-3 sm:px-4 md:px-6 flex items-center justify-between z-40 lg:z-[55] select-none transition-all duration-300"
       style={{
         background: 'linear-gradient(135deg, rgba(18,18,26,0.97) 0%, rgba(14,14,20,0.98) 100%)',
         boxShadow: '0 -1px 0 rgba(255,255,255,0.05), 0 8px 40px rgba(0,0,0,0.7), 0 0 80px rgba(255,45,85,0.05)',
@@ -136,6 +138,7 @@ export default function BottomPlayer() {
           min={0}
           max={duration || 100}
           value={activeSeekTime}
+          aria-label="Seek track position"
           onMouseDown={() => { setIsSeeking(true); setLocalSeekTime(currentTime); }}
           onTouchStart={() => { setIsSeeking(true); setLocalSeekTime(currentTime); }}
           onChange={(e) => setLocalSeekTime(Number(e.target.value))}
@@ -219,6 +222,8 @@ export default function BottomPlayer() {
         <div className="hidden md:flex items-center gap-1 sm:gap-1.5 ml-1 sm:ml-2">
           <button
             onClick={() => toggleLikeSong(currentSong.id, currentSong)}
+            aria-label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+            aria-pressed={isLiked}
             className={`p-1 sm:p-1.5 rounded-full transition-transform active:scale-90 ${
               isLiked ? 'text-rose-500' : 'text-gray-400 hover:text-white'
             }`}
@@ -227,9 +232,20 @@ export default function BottomPlayer() {
             <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
           </button>
 
+          <button
+            onClick={() => setAddToPlaylistSong(currentSong)}
+            aria-label="Add current song to playlist"
+            className="p-1 sm:p-1.5 rounded-full text-gray-400 hover:text-white transition"
+            title="Add to Playlist"
+          >
+            <ListPlus size={16} />
+          </button>
+
           {/* Rain Ambiance Mode Button */}
           <button
             onClick={toggleRain}
+            aria-label={isRainActive ? 'Turn Off Rain Ambiance' : 'Turn On Rain Ambiance'}
+            aria-pressed={isRainActive}
             className={`p-1 sm:p-1.5 rounded-full transition hidden md:inline-flex ${
               isRainActive
                 ? 'text-cyan-300 bg-cyan-500/20'
@@ -325,7 +341,7 @@ export default function BottomPlayer() {
         {/* Play/Pause – prominent rose glow button */}
         <button
           onClick={togglePlay}
-          disabled={isBuffering && !isPlaying}
+          aria-label={isBuffering ? 'Loading track' : isPlaying ? 'Pause' : 'Play'}
           className="w-10 h-10 rounded-full text-white flex items-center justify-center transition-transform active:scale-90"
           style={{
             background: 'linear-gradient(135deg, #ff2d55 0%, #c0003a 100%)',
@@ -390,7 +406,7 @@ export default function BottomPlayer() {
 
           <button
             onClick={togglePlay}
-            disabled={isBuffering && !isPlaying}
+            aria-label={isBuffering ? 'Loading track' : isPlaying ? 'Pause' : 'Play'}
             className="w-10 h-10 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition-transform hover:scale-105 active:scale-95"
             title={isPlaying ? 'Pause' : 'Play'}
           >
@@ -448,6 +464,7 @@ export default function BottomPlayer() {
               min={0}
               max={duration || 100}
               value={activeSeekTime}
+              aria-label="Seek track position"
               onMouseDown={() => {
                 setIsSeeking(true);
                 setLocalSeekTime(currentTime);
@@ -480,6 +497,7 @@ export default function BottomPlayer() {
         {/* Real-time Lyrics / Karaoke */}
         <button
           onClick={() => setLyricsOpen(true)}
+          aria-label="Open Live Lyrics & Karaoke"
           className="p-1.5 sm:p-2 text-gray-300 hover:text-rose-400 hover:bg-white/5 rounded-lg transition"
           title="Live Lyrics & Karaoke"
         >
@@ -489,6 +507,7 @@ export default function BottomPlayer() {
         {/* 3D Vinyl Studio & Audio Visualizer */}
         <button
           onClick={() => setVinylVisualizerOpen(true)}
+          aria-label="Open 3D Vinyl & Visualizer Studio"
           className="p-1.5 sm:p-2 text-gray-300 hover:text-amber-400 hover:bg-white/5 rounded-lg transition"
           title="3D Vinyl & Visualizer Studio"
         >
@@ -498,6 +517,7 @@ export default function BottomPlayer() {
         {/* Listen Together / Party Room */}
         <button
           onClick={() => setListenTogetherOpen(true)}
+          aria-label="Open Listen Together Party Room"
           className="p-1.5 sm:p-2 text-gray-300 hover:text-emerald-400 hover:bg-white/5 rounded-lg transition"
           title="Listen Together / Party Sync"
         >
@@ -507,6 +527,7 @@ export default function BottomPlayer() {
         {/* Share Story Card Generator */}
         <button
           onClick={() => setShareStoryOpen(true)}
+          aria-label="Open Share Music Story"
           className="p-1.5 sm:p-2 text-gray-300 hover:text-purple-400 hover:bg-white/5 rounded-lg transition"
           title="Create Story Card for WhatsApp / Instagram"
         >
@@ -596,6 +617,7 @@ export default function BottomPlayer() {
             max={100}
             value={isMuted ? 0 : volume}
             onChange={(e) => setVolume(Number(e.target.value))}
+            aria-label="Volume"
             className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-rose-500"
             title={`Volume: ${isMuted ? 0 : volume}%`}
           />

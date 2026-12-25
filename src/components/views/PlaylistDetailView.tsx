@@ -1,20 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
-import { Play, Heart, Trash2, ArrowLeft, Clock, Music } from 'lucide-react';
+import { CURATED_SONGS } from '@/data/mockData';
+import { Play, Heart, Trash2, ArrowLeft, Clock, Music, Pencil, Plus, Check } from 'lucide-react';
 
 export default function PlaylistDetailView() {
   const {
     selectedPlaylistId,
     playlists,
     setCurrentView,
+    addSongToPlaylist,
     removeSongFromPlaylist,
+    updatePlaylist,
+    deletePlaylist,
     isSongLiked,
     toggleLikeSong,
   } = useMusic();
   const { playSong, playDirectYouTubePlaylist, currentSong, isPlaying } = usePlayer();
+  const [isEditingMeta, setIsEditingMeta] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editError, setEditError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const playlist = playlists.find((p) => p.id === selectedPlaylistId);
 
@@ -78,7 +87,7 @@ export default function PlaylistDetailView() {
               : `${playlist.songs.length} ${playlist.songs.length === 1 ? 'song' : 'songs'}`}
           </p>
 
-          <div className="pt-2 flex items-center justify-center md:justify-start gap-3">
+          <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
             <button
               onClick={handlePlayAll}
               disabled={playlist.songs.length === 0 && !playlist.youtubePlaylistId}
@@ -87,7 +96,109 @@ export default function PlaylistDetailView() {
               <Play size={15} fill="currentColor" />
               <span>{playlist.youtubePlaylistId ? 'Stream YouTube Playlist' : 'Play All'}</span>
             </button>
+
+            {playlist.isUserCreated && (
+              <>
+                <button
+                  onClick={() => {
+                    setEditTitle(playlist.title);
+                    setEditDesc(playlist.description);
+                    setEditError('');
+                    setIsEditingMeta(true);
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-white font-semibold text-xs rounded-full border border-white/10 transition"
+                >
+                  <Pencil size={13} />
+                  <span>Edit</span>
+                </button>
+
+                {!confirmDelete ? (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className="flex items-center gap-1.5 px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs rounded-full border border-red-500/20 transition"
+                  >
+                    <Trash2 size={13} />
+                    <span>Delete</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/15 border border-red-500/30">
+                    <span className="text-xs text-red-200 font-medium">Confirm delete?</span>
+                    <button
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-2.5 py-1 text-[11px] rounded-full bg-white/10 text-white hover:bg-white/20"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => deletePlaylist(playlist.id)}
+                      className="px-2.5 py-1 text-[11px] rounded-full bg-red-600 text-white font-semibold hover:bg-red-500"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
+
+          {isEditingMeta && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editTitle.trim()) {
+                  setEditError('Playlist title cannot be empty.');
+                  return;
+                }
+                updatePlaylist(playlist.id, { title: editTitle, description: editDesc });
+                setIsEditingMeta(false);
+              }}
+              className="mt-4 p-4 rounded-2xl bg-[#101016] border border-white/10 space-y-3 text-left max-w-md"
+            >
+              <div>
+                <label htmlFor="edit-playlist-title" className="block text-[11px] font-semibold text-gray-400 uppercase mb-1">
+                  Playlist Title
+                </label>
+                <input
+                  id="edit-playlist-title"
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => {
+                    setEditTitle(e.target.value);
+                    if (editError) setEditError('');
+                  }}
+                  className="w-full bg-[#181822] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                />
+                {editError && <p className="text-[11px] text-red-400 mt-1">{editError}</p>}
+              </div>
+              <div>
+                <label htmlFor="edit-playlist-desc" className="block text-[11px] font-semibold text-gray-400 uppercase mb-1">
+                  Description
+                </label>
+                <input
+                  id="edit-playlist-desc"
+                  type="text"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full bg-[#181822] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingMeta(false)}
+                  className="px-3 py-1.5 text-xs text-gray-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-xl"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
 
@@ -123,10 +234,37 @@ export default function PlaylistDetailView() {
               </button>
             </div>
           ) : (
-            <div className="p-8 text-center text-gray-500 flex flex-col items-center justify-center">
-              <Music size={32} className="mb-2 opacity-30" />
-              <p className="text-sm">This playlist has no songs yet.</p>
-              <p className="text-xs text-gray-600 mt-1">Browse trending songs or search to add music!</p>
+            <div className="p-8 text-center text-gray-400 flex flex-col items-center justify-center space-y-4">
+              <Music size={32} className="opacity-40" />
+              <div>
+                <p className="text-sm font-semibold text-white">This playlist has no songs yet.</p>
+                <p className="text-xs text-gray-400 mt-1">Quick-add popular tracks below, or search for any song!</p>
+              </div>
+              <div className="w-full max-w-lg grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-left">
+                {CURATED_SONGS.slice(0, 6).map((song) => (
+                  <button
+                    key={song.id}
+                    onClick={() => addSongToPlaylist(playlist.id, song)}
+                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={song.cover} alt={song.title} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white truncate">{song.title}</p>
+                        <p className="text-[10px] text-gray-400 truncate">{song.artist}</p>
+                      </div>
+                    </div>
+                    <Plus size={14} className="text-rose-400 flex-shrink-0" />
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => setCurrentView('search')}
+                className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition"
+              >
+                Search All Songs
+              </button>
             </div>
           )
         ) : (

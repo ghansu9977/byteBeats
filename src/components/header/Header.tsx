@@ -44,6 +44,7 @@ export default function Header() {
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLFormElement>(null);
   const desktopSearchRef = useRef<HTMLFormElement>(null);
+  const dismissedSuggestionsRef = useRef<boolean>(false);
 
   // Active status text for Focus & Sleep
   const getFocusBadge = () => {
@@ -93,7 +94,7 @@ export default function Header() {
         const res = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) return;
         const data = await res.json();
-        if (Array.isArray(data?.suggestions)) {
+        if (!dismissedSuggestionsRef.current && Array.isArray(data?.suggestions)) {
           setSuggestions(data.suggestions);
           setActiveSuggestionIdx(-1);
         }
@@ -151,7 +152,9 @@ export default function Header() {
       e.preventDefault();
       setActiveSuggestionIdx((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
     } else if (e.key === 'Escape') {
+      dismissedSuggestionsRef.current = true;
       setShowSuggestions(false);
+      setSuggestions([]);
       setActiveSuggestionIdx(-1);
     } else if (e.key === 'Enter' && activeSuggestionIdx >= 0 && suggestions[activeSuggestionIdx]) {
       e.preventDefault();
@@ -237,6 +240,7 @@ export default function Header() {
   };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    dismissedSuggestionsRef.current = false;
     setInputVal(e.target.value);
     setSearchQuery(e.target.value);
     setShowSuggestions(true);
@@ -365,6 +369,7 @@ export default function Header() {
             onChange={handleSearchChange}
             onKeyDown={handleSearchKeyDown}
             placeholder="Songs, artists, albums, YouTube link..."
+            aria-label="Search songs, artists, albums, or paste YouTube link"
             className="w-full text-sm text-white placeholder-gray-500 pl-10 pr-10 py-3 rounded-2xl focus:outline-none transition-all"
             style={{
               background: 'rgba(255,255,255,0.05)',
@@ -374,7 +379,7 @@ export default function Header() {
               e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
               e.currentTarget.style.borderColor = 'rgba(255,45,85,0.45)';
               e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,45,85,0.1), inset 0 1px 0 rgba(255,255,255,0.05)';
-              setShowSuggestions(true);
+              setShowSuggestions(!dismissedSuggestionsRef.current);
               if (currentView !== 'search') setCurrentView('search');
             }}
             onBlur={(e) => {
@@ -416,6 +421,7 @@ export default function Header() {
               onChange={handleSearchChange}
               onKeyDown={handleSearchKeyDown}
               placeholder="Search songs, artists, albums, or paste YouTube link..."
+              aria-label="Search songs, artists, albums, or paste YouTube link"
               className="w-full text-sm text-white placeholder-gray-500 pl-11 pr-10 py-2.5 rounded-full border focus:outline-none transition-all"
               style={{
                 background: 'rgba(255,255,255,0.04)',

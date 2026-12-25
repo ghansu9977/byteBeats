@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { X, Play, Video, ListMusic, Sparkles, AlertCircle, Plus, Check } from 'lucide-react';
@@ -37,6 +37,28 @@ export default function DirectYouTubeModal() {
   const [customTitle, setCustomTitle] = useState('');
   const [error, setError] = useState('');
   const [copiedSuccess, setCopiedSuccess] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const handleClose = () => {
+    setInputUrl('');
+    setCustomTitle('');
+    setError('');
+    setActiveTab('song');
+    setDirectYTOpen(false);
+  };
+
+  useEffect(() => {
+    if (!isDirectYTOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [isDirectYTOpen]);
 
   if (!isDirectYTOpen) return null;
 
@@ -79,9 +101,7 @@ export default function DirectYouTubeModal() {
     }
 
     playDirectYouTubeId(ytId, customTitle.trim() || undefined);
-    setInputUrl('');
-    setCustomTitle('');
-    setDirectYTOpen(false);
+    handleClose();
   };
 
   const handlePlayPlaylist = (saveToLibrary = false) => {
@@ -106,22 +126,33 @@ export default function DirectYouTubeModal() {
       }
     }
 
-    setInputUrl('');
-    setCustomTitle('');
-    setDirectYTOpen(false);
+    handleClose();
   };
 
   const handleSelectFeatured = (pl: typeof FEATURED_YT_PLAYLISTS[0]) => {
     playDirectYouTubePlaylist(pl.id, pl.title);
     importYouTubePlaylist(pl.id, pl.title, pl.desc);
-    setDirectYTOpen(false);
+    handleClose();
   };
 
+  const isSongInputValid = Boolean(extractYouTubeId(inputUrl));
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
-      <div className="w-full max-w-lg bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+      onClick={handleClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="direct-yt-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto"
+      >
         <button
-          onClick={() => setDirectYTOpen(false)}
+          onClick={handleClose}
+          aria-label="Close YouTube stream dialog"
           className="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg transition"
         >
           <X size={20} />
@@ -133,7 +164,7 @@ export default function DirectYouTubeModal() {
             {activeTab === 'song' ? <Video size={22} /> : <ListMusic size={22} />}
           </div>
           <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
+            <h3 id="direct-yt-modal-title" className="text-base font-bold text-white flex items-center gap-2">
               <span>Stream Any YouTube Music</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-600/20 text-red-400 border border-red-500/30">
                 Direct API
@@ -179,6 +210,7 @@ export default function DirectYouTubeModal() {
                 YouTube Video URL or ID
               </label>
               <input
+                id="yt-song-url-input"
                 type="text"
                 required
                 value={inputUrl}
@@ -187,6 +219,11 @@ export default function DirectYouTubeModal() {
                 className="w-full bg-[#101015] border border-white/10 focus:border-rose-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none transition font-mono"
                 autoFocus
               />
+              {inputUrl.trim() && !isSongInputValid && (
+                <p className="text-[11px] text-amber-400 mt-1">
+                  Enter a valid YouTube video URL (youtube.com/watch?v=..., youtu.be/...) or 11-character ID.
+                </p>
+              )}
             </div>
 
             <div>
@@ -212,14 +249,15 @@ export default function DirectYouTubeModal() {
             <div className="pt-2 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setDirectYTOpen(false)}
+                onClick={handleClose}
                 className="px-4 py-2 text-xs text-gray-400 hover:text-white transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-xl shadow-lg shadow-rose-600/30 transition-all flex items-center gap-2 active:scale-95"
+                disabled={!isSongInputValid}
+                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-lg shadow-rose-600/30 transition-all flex items-center gap-2 active:scale-95"
               >
                 <Play size={14} fill="currentColor" />
                 <span>Stream Now</span>

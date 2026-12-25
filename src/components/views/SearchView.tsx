@@ -5,7 +5,7 @@ import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { CURATED_SONGS } from '@/data/mockData';
 import { Song } from '@/types/music';
-import { Search, Play, Heart, Sparkles, Video, Music2, TrendingUp } from 'lucide-react';
+import { Search, Play, Heart, Sparkles, Video, Music2, TrendingUp, ListPlus } from 'lucide-react';
 import TiltCard from '@/components/ui/TiltCard';
 import ByteBeatsLoader from '@/components/ui/ByteBeatsLoader';
 
@@ -32,6 +32,7 @@ export default function SearchView() {
     allArtists,
     setSelectedArtistId,
     setCurrentView,
+    setAddToPlaylistSong,
   } = useMusic();
   const { playSong, currentSong, isPlaying } = usePlayer();
   const [liveTags, setLiveTags] = useState<string[]>(POPULAR_SEARCH_TAGS);
@@ -67,6 +68,7 @@ export default function SearchView() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchLimit, setSearchLimit] = useState<number>(10);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const searchRequestIdRef = useRef<number>(0);
 
   // Infinite scroll: auto-load more songs when user scrolls to bottom
   useEffect(() => {
@@ -86,39 +88,56 @@ export default function SearchView() {
     return () => observer.disconnect();
   }, [searchLimit, searchQuery]);
 
-  // Filter artists (local + live YouTube results)
+  // Filter artists (local + live YouTube results, normalized & deduplicated by individual artist identity)
   const matchingArtists = useMemo(() => {
     if (!searchQuery.trim()) return allArtists.slice(0, 8);
+    if (isLoading) return allArtists.filter((a) => a.name.toLowerCase().includes(searchQuery.toLowerCase().trim()) || a.role.toLowerCase().includes(searchQuery.toLowerCase().trim()));
     const q = searchQuery.toLowerCase().trim();
     const local = allArtists.filter(
       (a) => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)
     );
 
     const seen = new Set(local.map((a) => a.name.toLowerCase()));
-    const liveArtistCards = liveResults
-      .filter((s) => s.artist && !seen.has(s.artist.toLowerCase()))
-      .reduce<typeof allArtists>((acc, s) => {
-        const key = s.artist.toLowerCase();
-        if (!seen.has(key)) {
+    const liveArtistCards: typeof allArtists = [];
+
+    for (const s of liveResults) {
+      if (!s.artist) continue;
+      // Split collaboration strings into individual canonical artist names
+      const parts = s.artist
+        .split(/[,&•|]|(?:\b(?:ft\.?|feat\.?|x)\b)/i)
+        .map((p) => p.trim())
+        .filter((p) => p.length > 1);
+
+      for (const artistName of parts) {
+        const key = artistName.toLowerCase();
+        if (seen.has(key)) continue;
+        // Check if this individual name matches a known canonical artist
+        const knownMatch = allArtists.find((a) => a.name.toLowerCase() === key);
+        if (knownMatch) {
           seen.add(key);
-          acc.push({
-            id: `yt-artist-${encodeURIComponent(s.artist)}`,
-            name: s.artist,
-            role: 'YouTube Artist',
-            avatar: s.cover,
-            banner: s.cover,
-            followers: 'Live',
-            monthlyListeners: 'Live',
-            bio: `${s.artist} on YouTube Music`,
-            popularSongs: [s],
-            albums: [],
-          });
+          if (!local.some((l) => l.id === knownMatch.id)) {
+            local.push(knownMatch);
+          }
+          continue;
         }
-        return acc;
-      }, []);
+        seen.add(key);
+        liveArtistCards.push({
+          id: `yt-artist-${encodeURIComponent(artistName)}`,
+          name: artistName,
+          role: 'YouTube Artist',
+          avatar: s.cover,
+          banner: s.cover,
+          followers: 'Live',
+          monthlyListeners: 'Live',
+          bio: `${artistName} on YouTube Music`,
+          popularSongs: [s],
+          albums: [],
+        });
+      }
+    }
 
     return [...local, ...liveArtistCards].slice(0, 12);
-  }, [searchQuery, allArtists, liveResults]);
+  }, [searchQuery, allArtists, liveResults, isLoading]);
 
   // Group & filter albums
   const matchingAlbums = useMemo(() => {
@@ -153,41 +172,60 @@ export default function SearchView() {
 
   // Fetch YouTube live search if query has content
   useEffect(() => {
-    if (!searchQuery.trim()) {
+    const trimmed = searchQuery.trim();
+    const reqId = ++searchRequestIdRef.current;
+
+    if (!trimmed) {
       setLiveResults([]);
+      setLiveRelated([]);
       setIsLoading(false);
       return;
     }
 
+    // Immediately clear stale results from previous query & show loading state
+    setLiveResults([]);
+    setLiveRelated([]);
+    setSearchLimit(10);
+    setIsLoading(true);
+
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setIsLoading(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.results) {
+          if (reqId === searchRequestIdRef.current && data && Array.isArray(data.results)) {
             setLiveResults(data.results);
           }
         }
-      } catch (err) {
-        console.warn('Search fetch error', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.warn('Search fetch error', err);
+        }
       } finally {
-        setIsLoading(false);
+        if (reqId === searchRequestIdRef.current) {
+          setIsLoading(false);
+        }
       }
-    }, 400);
+    }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
 
-  const allResults = liveResults.length > 0 ? liveResults : localMatches;
+  const allResults = isLoading ? [] : (liveResults.length > 0 ? liveResults : localMatches);
   const topResult = allResults[0] || currentSong || CURATED_SONGS[0];
-  const relatedSeed = searchQuery.trim() ? topResult : (currentSong || topResult);
+  const relatedSeed = searchQuery.trim() ? (allResults[0] || null) : (currentSong || CURATED_SONGS[0]);
 
   const [liveRelated, setLiveRelated] = useState<Song[]>([]);
 
-  // Fetch live contextual recommendations for the currently playing song or top search result
+  // Fetch live contextual recommendations for the currently playing song or settled top search result
   useEffect(() => {
-    if (!relatedSeed) return;
+    if (isLoading || !relatedSeed) return;
     const controller = new AbortController();
 
     const loadRelated = async () => {
@@ -224,38 +262,39 @@ export default function SearchView() {
 
     loadRelated();
     return () => controller.abort();
-  }, [relatedSeed?.youtubeId, relatedSeed?.title, relatedSeed?.artist]);
+  }, [relatedSeed?.youtubeId, relatedSeed?.title, relatedSeed?.artist, isLoading]);
 
   // Fallback Dynamic Contextual Recommendations based on search query
   const fallbackRecommendations = useMemo(() => {
-    if (!topResult) return CURATED_SONGS.slice(0, 12);
-    const primaryArtist = topResult.artist.split(',')[0].trim().toLowerCase();
+    if (isLoading || !relatedSeed) return CURATED_SONGS.slice(0, 12);
+    const primaryArtist = relatedSeed.artist.split(',')[0].trim().toLowerCase();
 
     // Songs by same artist or same genre
     const sameArtist = CURATED_SONGS.filter(
-      (s) => s.artist.toLowerCase().includes(primaryArtist) && s.id !== topResult.id
+      (s) => s.artist.toLowerCase().includes(primaryArtist) && s.id !== relatedSeed.id
     );
     const sameGenre = CURATED_SONGS.filter(
-      (s) => s.genre === topResult.genre && s.id !== topResult.id && !sameArtist.some((a) => a.id === s.id)
+      (s) => s.genre === relatedSeed.genre && s.id !== relatedSeed.id && !sameArtist.some((a) => a.id === s.id)
     );
     const others = CURATED_SONGS.filter(
-      (s) => s.id !== topResult.id && !sameArtist.some((a) => a.id === s.id) && !sameGenre.some((g) => g.id === s.id)
+      (s) => s.id !== relatedSeed.id && !sameArtist.some((a) => a.id === s.id) && !sameGenre.some((g) => g.id === s.id)
     );
 
     return [...sameArtist, ...sameGenre, ...others].slice(0, 12);
-  }, [topResult]);
+  }, [relatedSeed, isLoading]);
 
-  const relatedRecommendations = liveRelated.length > 0 ? liveRelated : fallbackRecommendations;
+  const relatedRecommendations = !isLoading && liveRelated.length > 0 ? liveRelated : fallbackRecommendations;
 
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-8 pb-56 animate-fade-in relative">
       {/* 07 Quick Filter Tags / Tabs */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar" role="group" aria-label="Search result filters">
           {(['all', 'songs', 'artists', 'albums'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
               className={`capitalize px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 activeTab === tab
                   ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
@@ -407,8 +446,16 @@ export default function SearchView() {
             </h3>
 
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => playSong(topResult)}
-              className="group bg-[#16161d] hover:bg-[#1d1d26] border border-white/5 hover:border-white/10 p-5 rounded-2xl cursor-pointer transition shadow-xl relative"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  playSong(topResult);
+                }
+              }}
+              className="group bg-[#16161d] hover:bg-[#1d1d26] border border-white/5 hover:border-white/10 p-5 rounded-2xl cursor-pointer transition shadow-xl relative focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <div className="relative w-24 h-24 rounded-xl overflow-hidden mb-4 shadow-lg bg-[#242430]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -449,8 +496,16 @@ export default function SearchView() {
                 return (
                   <div
                     key={song.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => playSong(song)}
-                    className={`group flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 cursor-pointer transition ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        playSong(song);
+                      }
+                    }}
+                    className={`group flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 cursor-pointer transition focus:outline-none focus:bg-white/10 ${
                       isPlayingThis ? 'bg-rose-500/10' : ''
                     }`}
                   >
@@ -474,8 +529,22 @@ export default function SearchView() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
+                        setAddToPlaylistSong(song);
+                      }}
+                      aria-label={`Add ${song.title} to playlist`}
+                      className="p-1.5 text-gray-400 hover:text-white transition"
+                      title="Add to playlist"
+                    >
+                      <ListPlus size={14} />
+                    </button>
+
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
                         toggleLikeSong(song.id, song);
                       }}
+                      aria-label={isLiked ? `Unlike ${song.title}` : `Like ${song.title}`}
+                      aria-pressed={isLiked}
                       className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 hover:text-white'}`}
                       title={isLiked ? 'Liked' : 'Like'}
                     >

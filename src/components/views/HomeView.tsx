@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Clock,
   Radio,
+  ListPlus,
 } from 'lucide-react';
 import { Song, Playlist } from '@/types/music';
 
@@ -26,6 +27,7 @@ export default function HomeView() {
     toggleLikeSong,
     playlists,
     setSelectedPlaylistId,
+    setAddToPlaylistSong,
     likedSongIds,
     likedSongs,
   } = useMusic();
@@ -38,6 +40,15 @@ export default function HomeView() {
   const [liveBollywood, setLiveBollywood] = useState<Song[]>([]);
   const [livePunjabi, setLivePunjabi] = useState<Song[]>([]);
   const [liveHindi, setLiveHindi] = useState<Song[]>([]);
+  const [greeting, setGreeting] = useState<string>('Welcome Back');
+
+  // Set time-of-day greeting after mount to avoid SSR/client hydration mismatch
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting('Good Morning');
+    else if (hour < 17) setGreeting('Good Afternoon');
+    else setGreeting('Good Evening');
+  }, []);
 
   // Fetch Daily Trending Top 25 songs + Live YouTube Bollywood, Punjabi & Hindi songs
   useEffect(() => {
@@ -71,13 +82,6 @@ export default function HomeView() {
       isMounted = false;
     };
   }, []);
-
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
-  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -161,7 +165,7 @@ export default function HomeView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2 leading-tight">
-            <span>{getGreeting()}</span>
+            <span>{greeting}</span>
             <span className="text-rose-500">✨</span>
           </h2>
           <p className="text-xs text-gray-500 mt-1 font-medium">
@@ -261,13 +265,24 @@ export default function HomeView() {
           ].map((vibe) => (
             <div
               key={vibe.id}
+              role="button"
+              tabIndex={0}
               onClick={() => {
                 const matching = CURATED_SONGS.filter(vibe.filter);
                 const list = matching.length > 0 ? matching : CURATED_SONGS;
                 playSong(list[0], list);
                 showToast(`Streaming ${vibe.name} Mix ✨`);
               }}
-              className={`group p-3.5 rounded-2xl bg-gradient-to-br ${vibe.gradient} border border-white/5 cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 hover:scale-[1.02] flex flex-col justify-between relative overflow-hidden`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  const matching = CURATED_SONGS.filter(vibe.filter);
+                  const list = matching.length > 0 ? matching : CURATED_SONGS;
+                  playSong(list[0], list);
+                  showToast(`Streaming ${vibe.name} Mix ✨`);
+                }
+              }}
+              className={`group p-3.5 rounded-2xl bg-gradient-to-br ${vibe.gradient} border border-white/5 cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 hover:scale-[1.02] flex flex-col justify-between relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-rose-500`}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-bold text-white tracking-tight">{vibe.name}</span>
@@ -443,21 +458,36 @@ export default function HomeView() {
                   </p>
                 </div>
 
-                {/* Bottom Row: Duration & Like */}
+                {/* Bottom Row: Duration, Add to Playlist & Like */}
                 <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 text-[10px] text-gray-400">
                   <span className="font-mono">{song.durationFormatted || '3:30'}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleLikeSong(song.id, song);
-                      showToast(isLiked ? 'Removed from Liked' : 'Saved to Liked ❤️');
-                    }}
-                    className={`p-1 rounded-full hover:bg-white/10 transition ${
-                      isLiked ? 'text-rose-500' : 'text-gray-400 hover:text-white'
-                    }`}
-                  >
-                    <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAddToPlaylistSong(song);
+                      }}
+                      aria-label={`Add ${song.title} to playlist`}
+                      title="Add to playlist"
+                      className="p-1 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition"
+                    >
+                      <ListPlus size={13} />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleLikeSong(song.id, song);
+                        showToast(isLiked ? 'Removed from Liked' : 'Saved to Liked ❤️');
+                      }}
+                      aria-label={isLiked ? `Unlike ${song.title}` : `Like ${song.title}`}
+                      aria-pressed={isLiked}
+                      className={`p-1 rounded-full hover:bg-white/10 transition ${
+                        isLiked ? 'text-rose-500' : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

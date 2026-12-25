@@ -39,6 +39,7 @@ export default function QueueDrawer() {
           )}
           <button
             onClick={() => setQueueDrawerOpen(false)}
+            aria-label="Close playback queue"
             className="p-1.5 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition"
           >
             <X size={18} />

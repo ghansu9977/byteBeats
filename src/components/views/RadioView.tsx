@@ -38,8 +38,16 @@ export default function RadioView() {
         {topPillStations.map((item, idx) => (
           <div
             key={idx}
+            role="button"
+            tabIndex={0}
             onClick={() => handleStartStation(item.station)}
-            className={`group relative p-5 rounded-2xl bg-gradient-to-br ${item.color} cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 hover:scale-[1.02] flex items-center justify-between overflow-hidden`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleStartStation(item.station);
+              }
+            }}
+            className={`group relative p-5 rounded-2xl bg-gradient-to-br ${item.color} cursor-pointer shadow-lg hover:shadow-2xl transition duration-300 hover:scale-[1.02] flex items-center justify-between overflow-hidden focus:outline-none focus:ring-2 focus:ring-white`}
           >
             <div className="relative z-10">
               <h4 className="text-sm font-bold text-white tracking-tight">{item.name}</h4>
@@ -60,8 +68,16 @@ export default function RadioView() {
           {RADIO_STATIONS.map((station) => (
             <div
               key={station.id}
+              role="button"
+              tabIndex={0}
               onClick={() => handleStartStation(station)}
-              className="group bg-[#16161d] hover:bg-[#1e1e27] border border-white/5 hover:border-white/10 p-4 rounded-2xl cursor-pointer transition shadow-md flex flex-col"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleStartStation(station);
+                }
+              }}
+              className="group bg-[#16161d] hover:bg-[#1e1e27] border border-white/5 hover:border-white/10 p-4 rounded-2xl cursor-pointer transition shadow-md flex flex-col focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <div className="relative aspect-square rounded-xl overflow-hidden mb-3 bg-[#242430]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

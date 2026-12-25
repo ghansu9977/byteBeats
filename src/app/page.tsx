@@ -13,6 +13,7 @@ import MobileBottomBar from '@/components/navigation/MobileBottomBar';
 import YouTubeIframePlayer from '@/components/player/YouTubeIframePlayer';
 import QueueDrawer from '@/components/player/QueueDrawer';
 import CreatePlaylistModal from '@/components/modals/CreatePlaylistModal';
+import AddToPlaylistModal from '@/components/modals/AddToPlaylistModal';
 import DirectYouTubeModal from '@/components/modals/DirectYouTubeModal';
 import FocusSleepModal from '@/components/modals/FocusSleepModal';
 import LyricsModal from '@/components/modals/LyricsModal';
@@ -102,7 +103,7 @@ function MainAppShell() {
         <main
           ref={scrollContainerRef}
           id="main-scroll-container"
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar overscroll-contain"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar overscroll-contain pb-40 lg:pb-28"
         >
           {renderActiveView()}
         </main>
@@ -122,6 +123,7 @@ function MainAppShell() {
 
       {/* Modals */}
       <CreatePlaylistModal />
+      <AddToPlaylistModal />
       <DirectYouTubeModal />
       <FocusSleepModal />
       <LyricsModal />

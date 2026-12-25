@@ -4,10 +4,10 @@ import React from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { CURATED_SONGS } from '@/data/mockData';
-import { Heart, Play, Clock, Sparkles } from 'lucide-react';
+import { Heart, Play, Clock, Sparkles, ListPlus } from 'lucide-react';
 
 export default function LikedSongsView() {
-  const { likedSongs, toggleLikeSong, isSongLiked } = useMusic();
+  const { likedSongs, toggleLikeSong, isSongLiked, setAddToPlaylistSong } = useMusic();
   const { playSong, currentSong, isPlaying } = usePlayer();
 
   const handlePlayAll = () => {
@@ -106,13 +106,25 @@ export default function LikedSongsView() {
                     {song.artist}
                   </div>
 
-                  <div className="col-span-4 md:col-span-2 flex items-center justify-end gap-3">
+                  <div className="col-span-4 md:col-span-2 flex items-center justify-end gap-2">
                     <span className="text-xs text-gray-400 font-mono">{song.durationFormatted}</span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAddToPlaylistSong(song);
+                      }}
+                      aria-label={`Add ${song.title} to playlist`}
+                      className="p-1.5 text-gray-400 hover:text-white transition"
+                      title="Add to playlist"
+                    >
+                      <ListPlus size={15} />
+                    </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleLikeSong(song.id);
                       }}
+                      aria-label={`Remove ${song.title} from Liked`}
                       className="p-1.5 text-rose-500 hover:text-rose-400 transition"
                       title="Remove from Liked"
                     >

@@ -22,9 +22,12 @@ interface MusicContextType {
   playlists: Playlist[];
   createPlaylist: (title: string, description?: string, cover?: string) => Playlist;
   importYouTubePlaylist: (urlOrId: string, customTitle?: string, customDescription?: string) => Playlist | null;
+  updatePlaylist: (id: string, updates: { title?: string; description?: string }) => void;
   deletePlaylist: (id: string) => void;
   addSongToPlaylist: (playlistId: string, song: Song) => void;
   removeSongFromPlaylist: (playlistId: string, songId: string) => void;
+  addToPlaylistSong: Song | null;
+  setAddToPlaylistSong: (song: Song | null) => void;
   history: Song[];
   addToHistory: (song: Song) => void;
   userProfile: UserProfile;
@@ -87,6 +90,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [isShareStoryOpen, setShareStoryOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [isDownloadAppOpen, setDownloadAppOpen] = useState<boolean>(false);
+  const [addToPlaylistSong, setAddToPlaylistSong] = useState<Song | null>(null);
 
   // Load from localStorage on mount (Direct flow, no login needed!)
   useEffect(() => {
@@ -149,7 +153,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (livePlaylists.length > 0) {
         setPlaylists((prev) => {
           const userCreated = prev.filter((p) => p.isUserCreated);
-          return [...userCreated, ...livePlaylists];
+          const staticPlaylists = INITIAL_PLAYLISTS.filter(
+            (ip) => !livePlaylists.some((lp) => lp.id === ip.id)
+          );
+          return [...userCreated, ...livePlaylists, ...staticPlaylists];
         });
       }
     });
@@ -186,13 +193,25 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {}
   }, [userProfile]);
 
-  // Support Browser & Android physical Back / Forward buttons via popstate
+  // Support Browser & Android physical Back / Forward buttons via popstate + URL view sync
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const validViews: ViewType[] = [
+      'home', 'browse', 'trending', 'album', 'artist', 'artists',
+      'playlists', 'playlist-detail', 'search', 'radio', 'liked', 'profile',
+    ];
+
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlView = params.get('view') as ViewType | null;
+      const initialView: ViewType = urlView && validViews.includes(urlView) ? urlView : 'home';
+      if (initialView !== 'home') {
+        setCurrentViewState(initialView);
+        setViewHistory([initialView]);
+      }
       if (!window.history.state || !window.history.state.view) {
-        window.history.replaceState({ view: 'home' }, '', '');
+        window.history.replaceState({ view: initialView }, '', window.location.search || '/');
       }
     } catch (e) {}
 
@@ -222,7 +241,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
     if (typeof window !== 'undefined') {
       try {
-        window.history.pushState({ view }, '', '');
+        const nextUrl = view === 'home' ? '/' : `?view=${encodeURIComponent(view)}`;
+        window.history.pushState({ view }, '', nextUrl);
       } catch (e) {}
     }
   };
@@ -318,6 +338,19 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     return newPlaylist;
   };
 
+  const updatePlaylist = (id: string, updates: { title?: string; description?: string }) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => {
+        if (pl.id !== id) return pl;
+        return {
+          ...pl,
+          title: updates.title !== undefined ? updates.title.trim() || pl.title : pl.title,
+          description: updates.description !== undefined ? updates.description.trim() : pl.description,
+        };
+      })
+    );
+  };
+
   const deletePlaylist = (id: string) => {
     setPlaylists((prev) => prev.filter((pl) => pl.id !== id));
     if (selectedPlaylistId === id) {
@@ -381,9 +414,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         playlists,
         createPlaylist,
         importYouTubePlaylist,
+        updatePlaylist,
         deletePlaylist,
         addSongToPlaylist,
         removeSongFromPlaylist,
+        addToPlaylistSong,
+        setAddToPlaylistSong,
         history,
         addToHistory,
         userProfile,

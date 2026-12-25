@@ -7,7 +7,7 @@ import { formatTime } from '@/utils/formatters';
 import { X, Play, Pause, SkipBack, SkipForward, Disc3, Sparkles, Volume2, Maximize2, Minimize2 } from 'lucide-react';
 
 export default function VinylVisualizerModal() {
-  const { currentSong, isPlaying, togglePlay, playNext, playPrev, currentTime, duration, seekTo } = usePlayer();
+  const { currentSong, isPlaying, isBuffering, togglePlay, playNext, playPrev, currentTime, duration, seekTo } = usePlayer();
   const { isVinylVisualizerOpen, setVinylVisualizerOpen } = useMusic();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [visualizerTheme, setVisualizerTheme] = useState<'neon' | 'sunset' | 'cyber'>('neon');
@@ -122,9 +122,10 @@ export default function VinylVisualizerModal() {
 
         <div className="flex items-center gap-2">
           {/* Theme switcher */}
-          <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 text-xs">
+          <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 text-xs" role="group" aria-label="Visualizer themes">
             <button
               onClick={() => setVisualizerTheme('neon')}
+              aria-pressed={visualizerTheme === 'neon'}
               className={`px-2.5 py-1 rounded-lg transition ${
                 visualizerTheme === 'neon' ? 'bg-rose-600 text-white font-bold' : 'text-gray-400 hover:text-white'
               }`}
@@ -133,6 +134,7 @@ export default function VinylVisualizerModal() {
             </button>
             <button
               onClick={() => setVisualizerTheme('sunset')}
+              aria-pressed={visualizerTheme === 'sunset'}
               className={`px-2.5 py-1 rounded-lg transition ${
                 visualizerTheme === 'sunset' ? 'bg-orange-600 text-white font-bold' : 'text-gray-400 hover:text-white'
               }`}
@@ -141,6 +143,7 @@ export default function VinylVisualizerModal() {
             </button>
             <button
               onClick={() => setVisualizerTheme('cyber')}
+              aria-pressed={visualizerTheme === 'cyber'}
               className={`px-2.5 py-1 rounded-lg transition ${
                 visualizerTheme === 'cyber' ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'
               }`}
@@ -151,6 +154,7 @@ export default function VinylVisualizerModal() {
 
           <button
             onClick={() => setVinylVisualizerOpen(false)}
+            aria-label="Close visualizer"
             className="p-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 hover:text-white transition border border-rose-500/30"
           >
             <X size={18} />
@@ -222,16 +226,23 @@ export default function VinylVisualizerModal() {
 
         {/* Buttons */}
         <div className="flex items-center gap-6">
-          <button onClick={playPrev} className="p-2 text-gray-300 hover:text-white transition active:scale-90">
+          <button onClick={playPrev} aria-label="Previous Song" className="p-2 text-gray-300 hover:text-white transition active:scale-90">
             <SkipBack size={22} />
           </button>
           <button
             onClick={togglePlay}
+            aria-label={isBuffering ? 'Loading track' : isPlaying ? 'Pause' : 'Play'}
             className="w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 transition-transform hover:scale-105 active:scale-95"
           >
-            {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" className="ml-0.5" />}
+            {isBuffering ? (
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : isPlaying ? (
+              <Pause size={22} fill="currentColor" />
+            ) : (
+              <Play size={22} fill="currentColor" className="ml-0.5" />
+            )}
           </button>
-          <button onClick={playNext} className="p-2 text-gray-300 hover:text-white transition active:scale-90">
+          <button onClick={playNext} aria-label="Next Song" className="p-2 text-gray-300 hover:text-white transition active:scale-90">
             <SkipForward size={22} />
           </button>
         </div>

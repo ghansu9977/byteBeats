@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useMusic } from '@/context/MusicContext';
 import { usePlayer } from '@/context/PlayerContext';
 import { Plus, Play, Music, Trash2, Video } from 'lucide-react';
@@ -8,6 +8,7 @@ import { Plus, Play, Music, Trash2, Video } from 'lucide-react';
 export default function PlaylistsView() {
   const { playlists, setCreatePlaylistOpen, setSelectedPlaylistId, setCurrentView, deletePlaylist } = useMusic();
   const { playSong, playDirectYouTubePlaylist } = usePlayer();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handlePlayPlaylist = (e: React.MouseEvent, pl: any) => {
     e.stopPropagation();
@@ -82,15 +83,42 @@ export default function PlaylistsView() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    deletePlaylist(pl.id);
+                    setConfirmDeleteId(pl.id);
                   }}
-                  className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 text-gray-400 hover:text-red-400 opacity-0 group-hover:opacity-100 transition"
+                  aria-label={`Delete playlist ${pl.title}`}
+                  className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 text-gray-300 hover:text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition"
                   title="Delete playlist"
                 >
                   <Trash2 size={13} />
                 </button>
               )}
             </div>
+
+            {confirmDeleteId === pl.id && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="mb-2 p-2 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-between gap-2"
+              >
+                <span className="text-[11px] text-red-200 font-medium">Delete?</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="px-2 py-0.5 text-[10px] rounded-md bg-white/10 text-gray-200 hover:bg-white/20"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => {
+                      deletePlaylist(pl.id);
+                      setConfirmDeleteId(null);
+                    }}
+                    className="px-2 py-0.5 text-[10px] rounded-md bg-red-600 text-white font-semibold hover:bg-red-500"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            )}
 
             <h4 className="text-xs font-bold text-white truncate group-hover:text-rose-400 transition">
               {pl.title}

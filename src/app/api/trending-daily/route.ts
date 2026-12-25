@@ -10,11 +10,11 @@ export async function GET() {
   const seenIds = new Set<string>();
 
   try {
-    // Search queries designed to fetch India's current daily chart-toppers & viral releases
+    // Search queries designed to fetch India's current daily chart-toppers & viral individual tracks
     const queries = [
-      'Top 50 Hindi Trending Songs 2024 official music video',
-      'Viral Hindi Punjabi trending song',
-      'Latest Bollywood songs hits',
+      'latest bollywood hit song official video',
+      'viral hindi punjabi trending song',
+      'latest hindi romantic song official',
     ];
 
     for (const q of queries) {
@@ -70,7 +70,16 @@ export async function GET() {
                 seenIds.add(vid);
 
                 const rawTitle = video.title.runs[0].text;
-                // Filter out irrelevant long playlists or 1 hour non-stop mixes (>12 mins)
+                // Exclude compilation, countdown, jukebox, and mashup videos
+                if (
+                  /\b(top\s*\d+|most\s*viewed|non[\s-]*stop|jukebox|mashup|medley|compilation|best\s*of\s*20\d\d|all\s*songs|hit\s*songs\s*of|playlist|full\s*album)\b/i.test(
+                    rawTitle
+                  )
+                ) {
+                  continue;
+                }
+
+                // Filter out irrelevant long playlists or 1 hour non-stop mixes (>9 mins)
                 const durationText = video.lengthText?.simpleText || '3:30';
                 const parts = durationText.split(':').map(Number);
                 let durationSec = 210;
@@ -83,11 +92,11 @@ export async function GET() {
                 // Keep individual songs between 1.5 mins and 9 mins
                 if (durationSec < 90 || durationSec > 540) continue;
 
-                // Clean video title to look sleek and professional
+                // Clean video title to look sleek and professional without breaking words
                 let cleanTitle = rawTitle
                   .replace(/\(.*?\)/g, '')
                   .replace(/\[.*?\]/g, '')
-                  .replace(/(official video|lyric video|lyrics|audio|video|4k|hd|remix|full song|teaser|trailer|song)/gi, '')
+                  .replace(/\b(official\s+music\s+video|official\s+video|lyric\s+video|full\s+video|full\s+song|video\s+song|audio\s+song|lyrics|audio|video|4k|hd|remix|teaser|trailer|songs?)\b/gi, '')
                   .replace(/[-|•:]/g, ' ')
                   .replace(/\s+/g, ' ')
                   .trim();

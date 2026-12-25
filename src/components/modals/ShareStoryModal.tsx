@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
 import { X, Share2, Copy, Check, Sparkles, Heart, Download, Music2, Palette } from 'lucide-react';
@@ -10,8 +10,44 @@ export default function ShareStoryModal() {
   const { currentSong } = usePlayer();
   const [selectedGradient, setSelectedGradient] = useState<string>('from-rose-600 via-pink-700 to-indigo-900');
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isShareStoryOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShareStoryOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [isShareStoryOpen, setShareStoryOpen]);
 
   if (!isShareStoryOpen || !currentSong) return null;
+
+  const brandDomain = typeof window !== 'undefined' ? window.location.host : 'bytebeats.rozgartools.store';
 
   const gradientOptions = [
     { id: 'rose', name: 'Midnight Rose', classes: 'from-rose-600 via-pink-700 to-indigo-900' },
@@ -46,10 +82,22 @@ export default function ShareStoryModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="w-full max-w-sm bg-[#15151e] border border-white/10 rounded-3xl p-5 shadow-2xl relative">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+      onClick={() => setShareStoryOpen(false)}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-story-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm bg-[#15151e] border border-white/10 rounded-3xl p-5 shadow-2xl relative focus:outline-none"
+      >
         <button
           onClick={() => setShareStoryOpen(false)}
+          aria-label="Close Share Music Story dialog"
           className="absolute top-4 right-4 p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition"
         >
           <X size={18} />
@@ -60,7 +108,7 @@ export default function ShareStoryModal() {
             <Share2 size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Share Music Story</h3>
+            <h3 id="share-story-modal-title" className="text-sm font-bold text-white">Share Music Story</h3>
             <p className="text-[11px] text-gray-400">Export for WhatsApp Status & Instagram Stories</p>
           </div>
         </div>
@@ -109,7 +157,7 @@ export default function ShareStoryModal() {
           {/* Bottom Card Footer */}
           <div className="flex items-center justify-between text-[10px] text-white/70 font-mono z-10 pt-2 border-t border-white/10">
             <span>{currentSong.genre || 'Trending'}</span>
-            <span>bytebeats.app</span>
+            <span>{brandDomain}</span>
           </div>
 
           {/* Background Ambient Blur */}
@@ -117,11 +165,13 @@ export default function ShareStoryModal() {
         </div>
 
         {/* Gradient Style Selector */}
-        <div className="mt-4 flex items-center justify-center gap-2">
+        <div className="mt-4 flex items-center justify-center gap-2" role="group" aria-label="Story theme gradients">
           {gradientOptions.map((g) => (
             <button
               key={g.id}
               onClick={() => setSelectedGradient(g.classes)}
+              aria-label={`Select ${g.name} theme`}
+              aria-pressed={selectedGradient === g.classes}
               className={`w-7 h-7 rounded-full bg-gradient-to-tr ${g.classes} border-2 transition-transform ${
                 selectedGradient === g.classes ? 'scale-110 border-white' : 'border-transparent opacity-70 hover:opacity-100'
               }`}

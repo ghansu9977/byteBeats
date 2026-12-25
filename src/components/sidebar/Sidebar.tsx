@@ -71,7 +71,7 @@ export default function Sidebar() {
 
       {/* Responsive Sidebar Drawer */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 w-64 flex flex-col h-full select-none flex-shrink-0 z-50 transition-transform duration-300 ease-out ${
+        className={`fixed lg:static inset-y-0 left-0 w-64 flex flex-col h-full select-none flex-shrink-0 z-50 lg:z-30 lg:pb-24 transition-transform duration-300 ease-out ${
           isMobileMenuOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full lg:translate-x-0'
         }`}
         style={{ background: 'linear-gradient(180deg, #131318 0%, #0f0f14 100%)', borderRight: '1px solid rgba(255,255,255,0.06)' }}

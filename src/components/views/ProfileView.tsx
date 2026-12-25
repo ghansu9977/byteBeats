@@ -22,6 +22,7 @@ export default function ProfileView() {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(userProfile.name);
   const [tagline, setTagline] = useState(userProfile.tagline);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const avatarOptions = [
@@ -47,10 +48,30 @@ export default function ProfileView() {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    updateUserProfile({ name: name.trim() || 'Music Explorer', tagline: tagline.trim() });
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setProfileError('Display Name cannot be empty or whitespace.');
+      return;
+    }
+    setProfileError(null);
+    updateUserProfile({ name: trimmedName, tagline: tagline.trim() });
     setIsEditing(false);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
+  };
+
+  const handleToggleEdit = () => {
+    if (isEditing) {
+      setName(userProfile.name);
+      setTagline(userProfile.tagline);
+      setProfileError(null);
+      setIsEditing(false);
+    } else {
+      setName(userProfile.name);
+      setTagline(userProfile.tagline);
+      setProfileError(null);
+      setIsEditing(true);
+    }
   };
 
   const exportBackup = () => {
@@ -104,7 +125,7 @@ export default function ProfileView() {
           </div>
 
           <button
-            onClick={() => setIsEditing(!isEditing)}
+            onClick={handleToggleEdit}
             className="px-5 py-2.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition active:scale-95"
           >
             {isEditing ? 'Cancel' : 'Edit Profile'}
@@ -116,17 +137,25 @@ export default function ProfileView() {
           <form onSubmit={handleSaveProfile} className="mt-6 pt-6 border-t border-white/10 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1 uppercase">Display Name</label>
+                <label htmlFor="profile-display-name" className="block text-xs font-semibold text-gray-400 mb-1 uppercase">Display Name</label>
                 <input
+                  id="profile-display-name"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (profileError) setProfileError(null);
+                  }}
                   className="w-full bg-[#1c1c24] border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
                 />
+                {profileError && (
+                  <p className="text-xs text-red-400 mt-1.5">{profileError}</p>
+                )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1 uppercase">Vibe Tagline</label>
+                <label htmlFor="profile-vibe-tagline" className="block text-xs font-semibold text-gray-400 mb-1 uppercase">Vibe Tagline</label>
                 <input
+                  id="profile-vibe-tagline"
                   type="text"
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
@@ -136,12 +165,14 @@ export default function ProfileView() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-400 mb-2 uppercase">Choose Avatar</label>
-              <div className="flex items-center gap-3">
+              <span className="block text-xs font-semibold text-gray-400 mb-2 uppercase">Choose Avatar</span>
+              <div className="flex items-center gap-3" role="group" aria-label="Choose Avatar">
                 {avatarOptions.map((av, idx) => (
                   <button
                     key={idx}
                     type="button"
+                    aria-label={`Choose avatar ${idx + 1}`}
+                    aria-pressed={userProfile.avatar === av}
                     onClick={() => updateUserProfile({ avatar: av })}
                     className={`w-12 h-12 rounded-full overflow-hidden border-2 transition ${
                       userProfile.avatar === av ? 'border-rose-500 scale-105 ring-2 ring-rose-500/40' : 'border-transparent opacity-60 hover:opacity-100'
@@ -191,10 +222,11 @@ export default function ProfileView() {
               Adaptive High-Res
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2" role="group" aria-label="Streaming Bitrate Preference">
             {audioQualities.map((quality) => (
               <button
                 key={quality}
+                aria-pressed={userProfile.audioQuality === quality}
                 onClick={() => updateUserProfile({ audioQuality: quality })}
                 className={`px-4 py-2.5 rounded-xl text-xs font-semibold border transition text-left flex items-center justify-between ${
                   userProfile.audioQuality === quality
@@ -217,10 +249,11 @@ export default function ProfileView() {
               <p className="text-xs text-gray-400">Acoustic EQ filters applied to Rain, White Noise, and Focus generator engines</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2.5 pt-2">
+          <div className="flex flex-wrap gap-2.5 pt-2" role="group" aria-label="Equalizer Presets">
             {equalizerPresets.map((eq) => (
               <button
                 key={eq}
+                aria-pressed={userProfile.equalizer === eq}
                 onClick={() => updateUserProfile({ equalizer: eq })}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-2 ${
                   userProfile.equalizer === eq

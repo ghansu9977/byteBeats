@@ -4,26 +4,18 @@ import React from 'react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
 import { CURATED_SONGS } from '@/data/mockData';
-import { Play, Heart, Clock, Disc3 } from 'lucide-react';
+import { Play, Heart, Clock, Disc3, ListPlus } from 'lucide-react';
 
 export default function AlbumView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
-  const { isSongLiked, toggleLikeSong } = useMusic();
+  const { isSongLiked, toggleLikeSong, setAddToPlaylistSong } = useMusic();
 
   const activeSong = currentSong || CURATED_SONGS[0];
   const albumSongs = React.useMemo(() => {
     const matchingAlbum = CURATED_SONGS.filter(
       (s) => s.album.toLowerCase() === activeSong.album.toLowerCase()
     );
-    if (matchingAlbum.length >= 2) return matchingAlbum;
-    const primaryArtist = activeSong.artist.split(',')[0].trim().toLowerCase();
-    const sameArtist = CURATED_SONGS.filter(
-      (s) =>
-        s.artist.toLowerCase().includes(primaryArtist) &&
-        !matchingAlbum.some((m) => m.id === s.id)
-    );
-    const combined = [...matchingAlbum, ...sameArtist];
-    return combined.length > 0 ? combined.slice(0, 8) : [activeSong];
+    return matchingAlbum.length > 0 ? matchingAlbum : [activeSong];
   }, [activeSong]);
 
   const handlePlayAll = () => {
@@ -123,14 +115,26 @@ export default function AlbumView() {
                   {song.artist}
                 </div>
 
-                <div className="col-span-3 md:col-span-1 flex items-center justify-end gap-2">
+                <div className="col-span-3 md:col-span-1 flex items-center justify-end gap-1.5">
                   <span className="text-xs text-gray-400 font-mono">{song.durationFormatted}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAddToPlaylistSong(song);
+                    }}
+                    aria-label={`Add ${song.title} to playlist`}
+                    title="Add to playlist"
+                    className="p-1 text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-white transition"
+                  >
+                    <ListPlus size={14} />
+                  </button>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleLikeSong(song.id, song);
                     }}
-                    className={`p-1 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 hover:text-white'}`}
+                    aria-label={isLiked ? `Unlike ${song.title}` : `Like ${song.title}`}
+                    className={`p-1 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-white'}`}
                   >
                     <Heart size={14} fill={isLiked ? 'currentColor' : 'none'} />
                   </button>

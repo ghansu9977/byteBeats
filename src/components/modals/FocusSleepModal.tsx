@@ -362,7 +362,11 @@ export default function FocusSleepModal() {
                   <div>
                     <div className="text-xs font-semibold text-white">Master Soundscape</div>
                     <div className="text-[11px] text-gray-400">
-                      {isAmbientMasterActive ? 'Ambient audio playing' : 'Turned off'}
+                      {!isAmbientMasterActive
+                        ? 'Turned off'
+                        : Object.values(ambientChannels).some((ch) => ch.isActive && ch.volume > 0)
+                          ? 'Ambient audio playing'
+                          : 'Idle — enable a channel below'}
                     </div>
                   </div>
                 </div>
@@ -376,6 +380,7 @@ export default function FocusSleepModal() {
                     value={ambientMasterVolume}
                     onChange={(e) => setAmbientMasterVolume(parseFloat(e.target.value))}
                     disabled={!isAmbientMasterActive}
+                    aria-label="Master Soundscape Volume"
                     className="w-20 accent-cyan-400"
                     title="Master Volume"
                   />
@@ -480,6 +485,7 @@ export default function FocusSleepModal() {
                         value={ch.volume}
                         onChange={(e) => setChannelVolume(ch.id, parseFloat(e.target.value))}
                         disabled={!ch.isActive}
+                        aria-label={`${ch.name} volume`}
                         className="w-full accent-cyan-400 disabled:opacity-30 cursor-pointer"
                       />
                       <span className="text-[10px] text-gray-400 font-mono w-8 text-right">

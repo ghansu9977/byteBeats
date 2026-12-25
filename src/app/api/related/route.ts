@@ -149,6 +149,15 @@ export async function GET(request: Request) {
               continue; // Skip duplicate versions of the current song!
             }
 
+            // Exclude non-music spam/comedy/tiktok/prank/satisfying/gaming/toy videos
+            if (
+              /\b(try not to laugh|funniest|tiktoks?|satisfying|prank|comedy|roast|reaction|gaming|minecraft|roblox|fortnite|unboxing|diy|slime|math|bottle|toys?)\b/i.test(
+                rawVideoTitle
+              )
+            ) {
+              continue;
+            }
+
             const videoArtist =
               video.ownerText?.runs?.[0]?.text || searchArtist || 'Recommended Artist';
             const durationText = video.lengthText?.simpleText || '3:30';

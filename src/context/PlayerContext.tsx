@@ -62,7 +62,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(270);
+  const [duration, setDuration] = useState<number>(CURATED_SONGS[0].duration || 228);
   const [volume, setVolumeState] = useState<number>(80);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackRate, setPlaybackRateState] = useState<number>(1);
@@ -94,6 +94,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const errorSkipCountRef = useRef<number>(0);
   const consecutiveErrorTimerRef = useRef<NodeJS.Timeout | null>(null);
   const playNextRef = useRef<() => void>(() => {});
+  const hasUserInteractedRef = useRef<boolean>(false);
+  const bufferingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const clearPlaybackAlert = useCallback(() => {
     if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
@@ -196,9 +198,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         events: {
           onReady: (event: any) => {
             setIsPlayerReady(true);
+            setIsBuffering(false);
             event.target.setVolume(80);
             const dur = event.target.getDuration();
-            if (dur && dur > 0) setDuration(dur);
+            if (dur && dur > 0) {
+              setDuration(dur);
+              const mins = Math.floor(dur / 60);
+              const secs = Math.floor(dur % 60);
+              const formatted = `${mins}:${secs.toString().padStart(2, '0')}`;
+              setCurrentSong((prev) =>
+                prev && Math.abs((prev.duration || 0) - dur) > 2
+                  ? { ...prev, duration: Math.round(dur), durationFormatted: formatted }
+                  : prev
+              );
+            }
 
             try {
               const frameElem = event.target.getIframe ? event.target.getIframe() : null;
@@ -221,50 +234,71 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             // YT.PlayerState: -1 (unstarted), 0 (ended), 1 (playing), 2 (paused), 3 (buffering), 5 (cued)
             const state = event.data;
             if (state === 1) {
+              if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
               setIsPlaying(true);
               setIsBuffering(false);
               const dur = event.target.getDuration();
-              if (dur && dur > 0) setDuration(dur);
+              if (dur && dur > 0) {
+                setDuration(dur);
+              }
 
               // If playing a playlist or YouTube track, dynamically update the song metadata
               try {
                 if (typeof event.target.getVideoData === 'function') {
                   const data = event.target.getVideoData();
-                  if (data && data.title) {
-                    setCurrentSong((prev) => {
-                      if (!prev) return prev;
-                      if (data.title && prev.title !== data.title) {
-                        return {
-                          ...prev,
-                          title: data.title,
-                          artist: data.author || prev.artist,
-                          cover: data.video_id ? `https://img.youtube.com/vi/${data.video_id}/hqdefault.jpg` : prev.cover,
-                          youtubeId: data.video_id || prev.youtubeId,
-                        };
-                      }
-                      return prev;
-                    });
-                  }
+                  setCurrentSong((prev) => {
+                    if (!prev) return prev;
+                    const updated: Song = { ...prev };
+                    if (dur && dur > 0 && Math.abs((prev.duration || 0) - dur) > 2) {
+                      const mins = Math.floor(dur / 60);
+                      const secs = Math.floor(dur % 60);
+                      updated.duration = Math.round(dur);
+                      updated.durationFormatted = `${mins}:${secs.toString().padStart(2, '0')}`;
+                    }
+                    if (data && data.title && prev.title !== data.title) {
+                      updated.title = data.title;
+                      updated.artist = data.author || prev.artist;
+                      updated.cover = data.video_id ? `https://img.youtube.com/vi/${data.video_id}/hqdefault.jpg` : prev.cover;
+                      updated.youtubeId = data.video_id || prev.youtubeId;
+                    }
+                    return updated;
+                  });
                 }
               } catch (e) {}
             } else if (state === 2) {
+              if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
               setIsPlaying(false);
               setIsBuffering(false);
             } else if (state === 3) {
               setIsBuffering(true);
             } else if (state === 5) {
-              // Video cued — trigger play immediately
-              try {
-                event.target.playVideo();
-              } catch {}
+              if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
+              setIsBuffering(false);
+              // Video cued — only auto-play if user initiated playback
+              if (hasUserInteractedRef.current) {
+                try {
+                  event.target.playVideo();
+                } catch {}
+              }
+            } else if (state === -1) {
+              setIsBuffering(false);
             } else if (state === 0) {
+              if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
+              setIsBuffering(false);
               // Video ended
               handleTrackEnded();
             }
           },
           onError: (event: any) => {
             console.warn('YouTube Player Warning/Error:', event.data);
+            if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
             setIsBuffering(false);
+
+            // If user has not initiated playback yet (initial idle load), stay cleanly idle
+            if (!hasUserInteractedRef.current && !pendingSongRef.current) {
+              setIsPlaying(false);
+              return;
+            }
 
             errorSkipCountRef.current += 1;
             if (consecutiveErrorTimerRef.current) clearTimeout(consecutiveErrorTimerRef.current);
@@ -275,7 +309,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             // Guard against infinite skipping storm
             if (errorSkipCountRef.current > 3) {
               setIsPlaying(false);
+              setIsBuffering(false);
               errorSkipCountRef.current = 0;
+              triggerAlert('Track unavailable for embedded playback. Please select another song.');
               return;
             }
 
@@ -329,9 +365,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const playSong = useCallback((song: Song, newQueue?: Song[], preserveQueue = false) => {
+    hasUserInteractedRef.current = true;
     setCurrentSong(song);
     setCurrentTime(0);
+    setDuration(song.duration || 0);
     setIsBuffering(true);
+    if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
+    bufferingTimeoutRef.current = setTimeout(() => {
+      setIsBuffering(false);
+    }, 6000);
 
     if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
       if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
@@ -503,24 +545,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const togglePlay = () => {
+    hasUserInteractedRef.current = true;
     if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
       (window as any).ByteBeatsAudio.postMessage(
         JSON.stringify({ action: isPlaying ? 'pause' : 'resume' })
       );
       setIsPlaying(!isPlaying);
+      setIsBuffering(false);
       return;
     }
-    if (!playerRef.current) return;
+    if (!playerRef.current) {
+      if (currentSong) playSong(currentSong, queue, true);
+      return;
+    }
     if (isPlaying) {
-      playerRef.current.pauseVideo();
+      playerRef.current.pauseVideo?.();
       setIsPlaying(false);
+      setIsBuffering(false);
     } else {
-      playerRef.current.playVideo();
+      playerRef.current.playVideo?.();
       setIsPlaying(true);
+      setIsBuffering(false);
     }
   };
 
   const pause = () => {
+    if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
+    setIsBuffering(false);
     if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
       (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'pause' }));
       setIsPlaying(false);
@@ -533,6 +584,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const play = () => {
+    hasUserInteractedRef.current = true;
     if (typeof window !== 'undefined' && (window as any).ByteBeatsAudio) {
       (window as any).ByteBeatsAudio.postMessage(JSON.stringify({ action: 'resume' }));
       setIsPlaying(true);
@@ -541,6 +593,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (playerRef.current && typeof playerRef.current.playVideo === 'function') {
       playerRef.current.playVideo();
       setIsPlaying(true);
+      setIsBuffering(false);
     }
   };
 

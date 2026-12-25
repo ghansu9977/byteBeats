@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --color-gray-500: #8b8fa3;
+}
+
 :root {
   --background: #09090d;
   --surface: #111118;
