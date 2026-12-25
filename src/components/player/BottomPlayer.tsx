@@ -621,6 +621,7 @@ export default function BottomPlayer() {
         {/* Up Next / Queue Drawer Toggle */}
         <button
           onClick={() => setQueueDrawerOpen((prev) => !prev)}
+          aria-label="Play Queue"
           className="relative p-2 text-gray-300 hover:text-white hover:bg-white/5 rounded-lg transition"
           title="Play Queue"
         >
