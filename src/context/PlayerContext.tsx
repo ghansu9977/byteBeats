@@ -32,6 +32,9 @@ interface PlayerContextType {
   isSeeking: boolean;
   playbackAlert: string | null;
   clearPlaybackAlert: () => void;
+  playbackError: string | null;
+  clearPlaybackError: () => void;
+  retryPlayback: () => void;
   setIsSeeking: (seeking: boolean) => void;
   playSong: (song: Song, newQueue?: Song[], preserveQueue?: boolean) => void;
   togglePlay: () => void;
@@ -57,24 +60,36 @@ interface PlayerContextType {
 
 const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
 
+const dedupeSongs = (songs: Song[]): Song[] => {
+  const seen = new Set<string>();
+  return songs.filter((s) => {
+    const key = s.youtubeId || `${s.title.toLowerCase()}::${(s.album || '').toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
-  const [currentSong, setCurrentSong] = useState<Song | null>(CURATED_SONGS[0]);
+  const initialQueue = React.useMemo(() => dedupeSongs(CURATED_SONGS), []);
+  const [currentSong, setCurrentSong] = useState<Song | null>(initialQueue[0]);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(CURATED_SONGS[0].duration || 228);
+  const [duration, setDuration] = useState<number>(initialQueue[0].duration || 228);
   const [volume, setVolumeState] = useState<number>(80);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackRate, setPlaybackRateState] = useState<number>(1);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [isShuffle, setIsShuffle] = useState<boolean>(false);
-  const [queue, setQueue] = useState<Song[]>(CURATED_SONGS);
+  const [queue, setQueue] = useState<Song[]>(initialQueue);
   const [queueIndex, setQueueIndex] = useState<number>(0);
   const [isVideoVisible, setIsVideoVisible] = useState<boolean>(false);
   const [isPlayerReady, setIsPlayerReady] = useState<boolean>(false);
   const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState<boolean>(false);
   const [isSeeking, setIsSeekingState] = useState<boolean>(false);
   const [playbackAlert, setPlaybackAlert] = useState<string | null>(null);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [recentlyPlayed, setRecentlyPlayed] = useState<Song[]>([]);
 
   useEffect(() => {
@@ -100,6 +115,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const clearPlaybackAlert = useCallback(() => {
     if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
     setPlaybackAlert(null);
+  }, []);
+
+  const clearPlaybackError = useCallback(() => {
+    setPlaybackError(null);
   }, []);
 
   const triggerAlert = useCallback((msg: string, durationMs = 4000) => {
@@ -240,6 +259,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               const dur = event.target.getDuration();
               if (dur && dur > 0) {
                 setDuration(dur);
+                const mins = Math.floor(dur / 60);
+                const secs = Math.floor(dur % 60);
+                const formatted = `${mins}:${secs.toString().padStart(2, '0')}`;
+                setQueue((prev) =>
+                  prev.map((item) =>
+                    currentSong && item.youtubeId === currentSong.youtubeId && Math.abs((item.duration || 0) - dur) > 2
+                      ? { ...item, duration: Math.round(dur), durationFormatted: formatted }
+                      : item
+                  )
+                );
               }
 
               // If playing a playlist or YouTube track, dynamically update the song metadata
@@ -294,6 +323,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             if (bufferingTimeoutRef.current) clearTimeout(bufferingTimeoutRef.current);
             setIsBuffering(false);
 
+            const errorMsg = `Track unavailable for embedded playback (Error ${event.data}).`;
+            setPlaybackError(errorMsg);
+
             // If user has not initiated playback yet (initial idle load), stay cleanly idle
             if (!hasUserInteractedRef.current && !pendingSongRef.current) {
               setIsPlaying(false);
@@ -311,20 +343,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               setIsPlaying(false);
               setIsBuffering(false);
               errorSkipCountRef.current = 0;
-              triggerAlert('Track unavailable for embedded playback. Please select another song.');
+              triggerAlert('Track unavailable for embedded playback. Use Retry or Skip.');
               return;
             }
 
-            // Remove the restricted/broken track from queue so it is not shown or replayed
-            const failedVideoId = playerRef.current?.getVideoData?.()?.video_id;
-            if (failedVideoId) {
-              setQueue((prev) => prev.filter((s) => s.youtubeId !== failedVideoId));
-            }
-
-            // Auto-advance silently to next track
-            setTimeout(() => {
-              playNextRef.current();
-            }, 600);
+            setIsPlaying(false);
+            triggerAlert(errorMsg);
           },
         },
       });
@@ -366,6 +390,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const playSong = useCallback((song: Song, newQueue?: Song[], preserveQueue = false) => {
     hasUserInteractedRef.current = true;
+    setPlaybackError(null);
     setCurrentSong(song);
     setCurrentTime(0);
     setDuration(song.duration || 0);
@@ -446,8 +471,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setQueue(finalQueue);
-      const idx = finalQueue.findIndex((s) => s.id === song.id || s.youtubeId === song.youtubeId);
+      const dedupedQueue = dedupeSongs(finalQueue);
+      setQueue(dedupedQueue);
+      const idx = dedupedQueue.findIndex((s) => s.id === song.id || s.youtubeId === song.youtubeId);
       setQueueIndex(idx !== -1 ? idx : 0);
 
       // Concurrently fetch live related tracks to make queue endless and matching
@@ -858,8 +884,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     playSong(queue[prevIndex], undefined, true);
   }, [queue, queueIndex, currentTime, playSong]);
 
+  const retryPlayback = useCallback(() => {
+    if (!currentSong) return;
+    setPlaybackError(null);
+    playSong(currentSong, queue, true);
+  }, [currentSong, queue, playSong]);
+
   const addToQueue = (song: Song) => {
-    setQueue((prev) => [...prev, song]);
+    setQueue((prev) => {
+      if (prev.some((s) => s.id === song.id || s.youtubeId === song.youtubeId)) {
+        return prev;
+      }
+      return [...prev, song];
+    });
   };
 
   const removeFromQueue = (index: number) => {
@@ -997,6 +1034,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         isSeeking,
         playbackAlert,
         clearPlaybackAlert,
+        playbackError,
+        clearPlaybackError,
+        retryPlayback,
         setIsSeeking,
         playSong,
         togglePlay,

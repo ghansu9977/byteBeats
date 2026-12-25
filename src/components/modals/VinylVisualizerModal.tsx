@@ -7,10 +7,56 @@ import { formatTime } from '@/utils/formatters';
 import { X, Play, Pause, SkipBack, SkipForward, Disc3, Sparkles, Volume2, Maximize2, Minimize2 } from 'lucide-react';
 
 export default function VinylVisualizerModal() {
-  const { currentSong, isPlaying, isBuffering, togglePlay, playNext, playPrev, currentTime, duration, seekTo } = usePlayer();
+  const {
+    currentSong,
+    isPlaying,
+    isBuffering,
+    playbackError,
+    retryPlayback,
+    clearPlaybackError,
+    togglePlay,
+    playNext,
+    playPrev,
+    currentTime,
+    duration,
+  } = usePlayer();
   const { isVinylVisualizerOpen, setVinylVisualizerOpen } = useMusic();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [visualizerTheme, setVisualizerTheme] = useState<'neon' | 'sunset' | 'cyber'>('neon');
+
+  useEffect(() => {
+    if (!isVinylVisualizerOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setVinylVisualizerOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [isVinylVisualizerOpen, setVinylVisualizerOpen]);
 
   // Animated Audio Frequency Spectrum Canvas
   useEffect(() => {
@@ -100,7 +146,14 @@ export default function VinylVisualizerModal() {
   if (!isVinylVisualizerOpen || !currentSong) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#08080d]/95 backdrop-blur-3xl p-6 md:p-12 overflow-hidden select-none animate-fade-in">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vinyl-visualizer-title"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#08080d]/95 backdrop-blur-3xl p-6 md:p-12 overflow-hidden select-none animate-fade-in focus:outline-none"
+    >
       {/* Background Animated Sound Spectrum Canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-0 opacity-40" />
 
@@ -111,7 +164,7 @@ export default function VinylVisualizerModal() {
             <Disc3 size={18} className={isPlaying ? 'animate-spin' : ''} />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+            <h3 id="vinyl-visualizer-title" className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
               <span>Vinyl & Spectrum Studio</span>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/20 text-rose-300">
                 Hi-Fi
@@ -204,8 +257,28 @@ export default function VinylVisualizerModal() {
           <p className="text-sm sm:text-base text-gray-400 font-medium">{currentSong.artist}</p>
           {currentSong.lyrics && (
             <p className="text-xs text-rose-400/90 italic pt-1 font-serif">
-              "{currentSong.lyrics}"
+              &quot;{currentSong.lyrics}&quot;
             </p>
+          )}
+          {playbackError && (
+            <div role="alert" className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-200">
+              <span>{playbackError}</span>
+              <button
+                onClick={retryPlayback}
+                className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 font-semibold"
+              >
+                Retry
+              </button>
+              <button
+                onClick={() => {
+                  clearPlaybackError();
+                  playNext();
+                }}
+                className="px-2 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-white font-semibold"
+              >
+                Skip
+              </button>
+            </div>
           )}
         </div>
       </div>

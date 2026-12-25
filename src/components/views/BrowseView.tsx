@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { GENRES, CURATED_SONGS } from '@/data/mockData';
 import { usePlayer } from '@/context/PlayerContext';
 import { useMusic } from '@/context/MusicContext';
-import { Play, Sparkles, Music2, Heart } from 'lucide-react';
+import { Play, Sparkles, Music2 } from 'lucide-react';
+import SongActions from '@/components/ui/SongActions';
 
 export default function BrowseView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
@@ -47,8 +48,17 @@ export default function BrowseView() {
           return (
             <div
               key={genre.id}
+              role="button"
+              tabIndex={0}
               onClick={() => handlePlayGenre(genre.name)}
-              className={`group relative aspect-[4/3] rounded-2xl overflow-hidden cursor-pointer shadow-lg transition-all duration-300 border ${
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handlePlayGenre(genre.name);
+                }
+              }}
+              aria-label={`Play ${genre.name} genre tracks`}
+              className={`group relative aspect-[4/3] rounded-2xl overflow-hidden cursor-pointer shadow-lg transition-all duration-300 border focus:outline-none focus:ring-2 focus:ring-rose-500 ${
                 isSelected
                   ? 'border-rose-500 ring-2 ring-rose-500/30 scale-[1.02]'
                   : 'border-white/10 hover:border-white/20 hover:scale-[1.02]'
@@ -140,12 +150,7 @@ export default function BrowseView() {
                 <span className="text-xs text-gray-400 hidden sm:inline">{song.album}</span>
                 <span className="text-xs text-gray-500 font-mono">{song.durationFormatted}</span>
 
-                <button
-                  onClick={() => toggleLikeSong(song.id, song)}
-                  className={`p-1.5 transition ${isLiked ? 'text-rose-500' : 'text-gray-500 hover:text-white'}`}
-                >
-                  <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
-                </button>
+                <SongActions song={song} iconSize={16} />
               </div>
             );
           })}

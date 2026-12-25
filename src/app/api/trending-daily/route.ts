@@ -72,7 +72,7 @@ export async function GET() {
                 const rawTitle = video.title.runs[0].text;
                 // Exclude compilation, countdown, jukebox, and mashup videos
                 if (
-                  /\b(top\s*\d+|most\s*viewed|non[\s-]*stop|jukebox|mashup|medley|compilation|best\s*of\s*20\d\d|all\s*songs|hit\s*songs\s*of|playlist|full\s*album)\b/i.test(
+                  /\b(top\s*\d+|most\s*viewed|non[\s-]*stop|jukebox|mashup|medley|compilation|best\s*of\s*20\d\d|all\s*songs|hit\s*songs\s*of|playlist|full\s*album|dj\s*mix|1\s*hour|audio\s*jukebox)\b/i.test(
                     rawTitle
                   )
                 ) {
@@ -147,6 +147,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
+    source: 'YouTube Daily Chart',
     updatedAt: new Date().toISOString(),
     total: songs.length,
     results: songs.slice(0, 25),

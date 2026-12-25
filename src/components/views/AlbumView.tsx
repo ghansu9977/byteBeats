@@ -8,15 +8,33 @@ import { Play, Heart, Clock, Disc3, ListPlus } from 'lucide-react';
 
 export default function AlbumView() {
   const { playSong, currentSong, isPlaying } = usePlayer();
-  const { isSongLiked, toggleLikeSong, setAddToPlaylistSong } = useMusic();
+  const { isSongLiked, toggleLikeSong, setAddToPlaylistSong, selectedAlbum } = useMusic();
 
-  const activeSong = currentSong || CURATED_SONGS[0];
+  const activeSong = React.useMemo(() => {
+    if (selectedAlbum) {
+      const match = CURATED_SONGS.find(
+        (s) => s.album.toLowerCase() === selectedAlbum.toLowerCase()
+      );
+      if (match) return match;
+    }
+    return currentSong || CURATED_SONGS[0];
+  }, [selectedAlbum, currentSong]);
+
+  const targetAlbumName = selectedAlbum || activeSong.album;
+
   const albumSongs = React.useMemo(() => {
     const matchingAlbum = CURATED_SONGS.filter(
-      (s) => s.album.toLowerCase() === activeSong.album.toLowerCase()
+      (s) => s.album.toLowerCase() === targetAlbumName.toLowerCase()
     );
-    return matchingAlbum.length > 0 ? matchingAlbum : [activeSong];
-  }, [activeSong]);
+    const list = matchingAlbum.length > 0 ? matchingAlbum : [activeSong];
+    const seen = new Set<string>();
+    return list.filter((s) => {
+      const key = s.youtubeId || `${s.title.toLowerCase()}::${s.album.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [targetAlbumName, activeSong]);
 
   const handlePlayAll = () => {
     if (albumSongs.length > 0) {
@@ -40,7 +58,7 @@ export default function AlbumView() {
           </div>
 
           <h2 className="text-3xl md:text-5xl font-black text-white tracking-tight">
-            {activeSong.album || 'Featured Album'}
+            {targetAlbumName || 'Featured Album'}
           </h2>
 
           <p className="text-sm md:text-base text-gray-300">
@@ -58,6 +76,8 @@ export default function AlbumView() {
             </button>
             <button
               onClick={() => toggleLikeSong(activeSong.id, activeSong)}
+              aria-label={isSongLiked(activeSong.id) ? `Unlike ${activeSong.title}` : `Like ${activeSong.title}`}
+              aria-pressed={isSongLiked(activeSong.id)}
               className={`p-3 rounded-full border border-white/10 transition ${
                 isSongLiked(activeSong.id) ? 'text-rose-500 bg-rose-500/10 border-rose-500/30' : 'text-gray-400 hover:text-white'
               }`}

@@ -11,8 +11,15 @@ interface MusicContextType {
   setSelectedPlaylistId: (id: string | null) => void;
   selectedArtistId: string | null;
   setSelectedArtistId: (id: string | null) => void;
+  selectedAlbum: string | null;
+  setSelectedAlbum: (album: string | null) => void;
   selectedGenreId: string | null;
   setSelectedGenreId: (genre: string | null) => void;
+  isStorageHydrated: boolean;
+  joinedRoomId: string | null;
+  roomError: string | null;
+  joinRoom: (roomId: string) => void;
+  leaveRoom: () => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   likedSongIds: string[];
@@ -70,11 +77,35 @@ const MusicContext = createContext<MusicContextType | undefined>(undefined);
 export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [currentView, setCurrentViewState] = useState<ViewType>('home');
   const [viewHistory, setViewHistory] = useState<ViewType[]>(['home']);
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
-  const [selectedArtistId, setSelectedArtistId] = useState<string | null>('arijit-singh');
+  const [selectedPlaylistId, setSelectedPlaylistIdState] = useState<string | null>(null);
+  const [selectedArtistId, setSelectedArtistIdState] = useState<string | null>('arijit-singh');
+  const [selectedAlbum, setSelectedAlbumState] = useState<string | null>(null);
   const [selectedGenreId, setSelectedGenreId] = useState<string | null>(null);
+  const [isStorageHydrated, setIsStorageHydrated] = useState<boolean>(false);
+  const [joinedRoomId, setJoinedRoomId] = useState<string | null>(null);
+  const [roomError, setRoomError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isMobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
+  const selectedPlaylistIdRef = React.useRef<string | null>(null);
+  const selectedArtistIdRef = React.useRef<string | null>('arijit-singh');
+  const selectedAlbumRef = React.useRef<string | null>(null);
+  const joinedRoomIdRef = React.useRef<string | null>(null);
+
+  const setSelectedPlaylistId = useCallback((id: string | null) => {
+    selectedPlaylistIdRef.current = id;
+    setSelectedPlaylistIdState(id);
+  }, []);
+
+  const setSelectedArtistId = useCallback((id: string | null) => {
+    selectedArtistIdRef.current = id;
+    setSelectedArtistIdState(id);
+  }, []);
+
+  const setSelectedAlbum = useCallback((album: string | null) => {
+    selectedAlbumRef.current = album;
+    setSelectedAlbumState(album);
+  }, []);
 
   const [likedSongIds, setLikedSongIds] = useState<string[]>(['song-satranga', 'song-heeriye', 'song-apna-bana-le']);
   const [likedSongEntities, setLikedSongEntities] = useState<Record<string, Song>>({});
@@ -121,6 +152,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (savedProfile) setUserProfile(JSON.parse(savedProfile));
     } catch (e) {
       console.warn('Could not read from localStorage', e);
+    } finally {
+      setIsStorageHydrated(true);
     }
 
     // Hydrate default playlists with live YouTube songs
@@ -193,6 +226,92 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {}
   }, [userProfile]);
 
+  const buildUrlForView = useCallback(
+    (
+      view: ViewType,
+      opts?: { playlistId?: string | null; artistId?: string | null; album?: string | null; room?: string | null }
+    ) => {
+      const params = new URLSearchParams();
+      if (view !== 'home') {
+        params.set('view', view);
+      }
+      const plId = opts?.playlistId !== undefined ? opts.playlistId : selectedPlaylistIdRef.current;
+      const artId = opts?.artistId !== undefined ? opts.artistId : selectedArtistIdRef.current;
+      const alb = opts?.album !== undefined ? opts.album : selectedAlbumRef.current;
+      const rm = opts?.room !== undefined ? opts.room : joinedRoomIdRef.current;
+
+      if (view === 'playlist-detail' && plId) {
+        params.set('playlistId', plId);
+      } else if (view === 'artist' && artId) {
+        params.set('artistId', artId);
+      } else if (view === 'album' && alb) {
+        params.set('album', alb);
+      }
+      if (rm) {
+        params.set('room', rm);
+      }
+      const qs = params.toString();
+      return qs ? `?${qs}` : '/';
+    },
+    []
+  );
+
+  const joinRoom = useCallback(
+    (rawRoomId: string) => {
+      const trimmed = rawRoomId.trim().toUpperCase();
+      if (!/^[A-Z0-9-]{3,24}$/.test(trimmed)) {
+        setRoomError(`Invalid or unsupported room code "${rawRoomId}".`);
+        setJoinedRoomId(null);
+        joinedRoomIdRef.current = null;
+        setListenTogetherOpen(true);
+        return;
+      }
+      setRoomError(null);
+      setJoinedRoomId(trimmed);
+      joinedRoomIdRef.current = trimmed;
+      setListenTogetherOpen(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const nextUrl = buildUrlForView(currentView, { room: trimmed });
+          window.history.replaceState(
+            {
+              view: currentView,
+              playlistId: selectedPlaylistIdRef.current,
+              artistId: selectedArtistIdRef.current,
+              album: selectedAlbumRef.current,
+              room: trimmed,
+            },
+            '',
+            nextUrl
+          );
+        } catch {}
+      }
+    },
+    [buildUrlForView, currentView]
+  );
+
+  const leaveRoom = useCallback(() => {
+    setJoinedRoomId(null);
+    setRoomError(null);
+    joinedRoomIdRef.current = null;
+    if (typeof window !== 'undefined') {
+      try {
+        const nextUrl = buildUrlForView(currentView, { room: null });
+        window.history.replaceState(
+          {
+            view: currentView,
+            playlistId: selectedPlaylistIdRef.current,
+            artistId: selectedArtistIdRef.current,
+            album: selectedAlbumRef.current,
+            room: null,
+          },
+          '',
+          nextUrl
+        );
+      } catch {}
+    }
+  }, [buildUrlForView, currentView]);
+
   // Support Browser & Android physical Back / Forward buttons via popstate + URL view sync
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -205,18 +324,81 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     try {
       const params = new URLSearchParams(window.location.search);
       const urlView = params.get('view') as ViewType | null;
-      const initialView: ViewType = urlView && validViews.includes(urlView) ? urlView : 'home';
+      const urlPlaylistId = params.get('playlistId');
+      const urlArtistId = params.get('artistId');
+      const urlAlbum = params.get('album');
+      const urlRoom = params.get('room');
+
+      if (urlPlaylistId) {
+        selectedPlaylistIdRef.current = urlPlaylistId;
+        setSelectedPlaylistIdState(urlPlaylistId);
+      }
+      if (urlArtistId) {
+        selectedArtistIdRef.current = urlArtistId;
+        setSelectedArtistIdState(urlArtistId);
+      }
+      if (urlAlbum) {
+        selectedAlbumRef.current = urlAlbum;
+        setSelectedAlbumState(urlAlbum);
+      }
+
+      let initialView: ViewType = urlView && validViews.includes(urlView) ? urlView : 'home';
+      if (urlPlaylistId && !urlView) {
+        initialView = 'playlist-detail';
+      }
+
       if (initialView !== 'home') {
         setCurrentViewState(initialView);
         setViewHistory([initialView]);
       }
+
+      if (urlRoom !== null) {
+        const trimmedRoom = urlRoom.trim().toUpperCase();
+        if (/^[A-Z0-9-]{3,24}$/.test(trimmedRoom)) {
+          joinedRoomIdRef.current = trimmedRoom;
+          setJoinedRoomId(trimmedRoom);
+          setRoomError(null);
+        } else {
+          setRoomError(`Invalid or unsupported room invite "${urlRoom}".`);
+        }
+        setListenTogetherOpen(true);
+      }
+
       if (!window.history.state || !window.history.state.view) {
-        window.history.replaceState({ view: initialView }, '', window.location.search || '/');
+        window.history.replaceState(
+          {
+            view: initialView,
+            playlistId: selectedPlaylistIdRef.current,
+            artistId: selectedArtistIdRef.current,
+            album: selectedAlbumRef.current,
+            room: joinedRoomIdRef.current,
+          },
+          '',
+          window.location.search || '/'
+        );
       }
     } catch (e) {}
 
     const handlePopState = (e: PopStateEvent) => {
-      const targetView: ViewType = e.state?.view || 'home';
+      const params = new URLSearchParams(window.location.search);
+      const targetView: ViewType = e.state?.view || (params.get('view') as ViewType) || 'home';
+      const plId = e.state?.playlistId ?? params.get('playlistId');
+      const artId = e.state?.artistId ?? params.get('artistId');
+      const alb = e.state?.album ?? params.get('album');
+
+      if (plId !== undefined) {
+        selectedPlaylistIdRef.current = plId;
+        setSelectedPlaylistIdState(plId);
+      }
+      if (artId !== undefined) {
+        selectedArtistIdRef.current = artId;
+        setSelectedArtistIdState(artId);
+      }
+      if (alb !== undefined) {
+        selectedAlbumRef.current = alb;
+        setSelectedAlbumState(alb);
+      }
+
       setCurrentViewState(targetView);
       setViewHistory((prev) => {
         if (prev.length > 1) {
@@ -234,15 +416,31 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setCurrentView = (view: ViewType) => {
-    if (view === currentView) return;
+    const isSameDetail =
+      view === currentView &&
+      view !== 'playlist-detail' &&
+      view !== 'artist' &&
+      view !== 'album';
+    if (isSameDetail) return;
+
     setCurrentViewState(view);
     setViewHistory((prev) => [...prev, view]);
     setMobileMenuOpen(false); // Close mobile drawer when route changes
 
     if (typeof window !== 'undefined') {
       try {
-        const nextUrl = view === 'home' ? '/' : `?view=${encodeURIComponent(view)}`;
-        window.history.pushState({ view }, '', nextUrl);
+        const nextUrl = buildUrlForView(view);
+        window.history.pushState(
+          {
+            view,
+            playlistId: selectedPlaylistIdRef.current,
+            artistId: selectedArtistIdRef.current,
+            album: selectedAlbumRef.current,
+            room: joinedRoomIdRef.current,
+          },
+          '',
+          nextUrl
+        );
       } catch (e) {}
     }
   };
@@ -403,8 +601,15 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setSelectedPlaylistId,
         selectedArtistId,
         setSelectedArtistId,
+        selectedAlbum,
+        setSelectedAlbum,
         selectedGenreId,
         setSelectedGenreId,
+        isStorageHydrated,
+        joinedRoomId,
+        roomError,
+        joinRoom,
+        leaveRoom,
         searchQuery,
         setSearchQuery,
         likedSongIds,

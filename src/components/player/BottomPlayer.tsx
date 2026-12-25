@@ -49,6 +49,9 @@ export default function BottomPlayer() {
     setIsSeeking,
     playbackAlert,
     clearPlaybackAlert,
+    playbackError,
+    clearPlaybackError,
+    retryPlayback,
     togglePlay,
     seekTo,
     setVolume,
@@ -105,13 +108,41 @@ export default function BottomPlayer() {
       }}
     >
       {/* Toast playback restriction notification if track cannot be streamed */}
-      {playbackAlert && (
-        <div className="absolute -top-12 left-0 right-0 md:left-auto md:right-6 bg-[#1f1620]/95 border border-amber-500/40 text-amber-200 text-xs px-3.5 py-2 rounded-xl shadow-2xl flex items-center gap-2 z-50 animate-fade-in">
+      {(playbackError || playbackAlert) && (
+        <div
+          role="alert"
+          className="absolute -top-14 left-0 right-0 md:left-auto md:right-6 bg-[#1f1620]/95 border border-amber-500/40 text-amber-200 text-xs px-3.5 py-2 rounded-xl shadow-2xl flex items-center gap-2 z-50 animate-fade-in"
+        >
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping flex-shrink-0" />
-          <span className="truncate">{playbackAlert}</span>
+          <span className="truncate">{playbackError || playbackAlert}</span>
+          {playbackError && (
+            <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
+              <button
+                onClick={retryPlayback}
+                aria-label="Retry playback"
+                className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold transition"
+              >
+                Retry
+              </button>
+              <button
+                onClick={() => {
+                  clearPlaybackError();
+                  playNext();
+                }}
+                aria-label="Skip unavailable track"
+                className="px-2 py-0.5 rounded-md bg-rose-600/80 hover:bg-rose-500 text-white font-semibold transition"
+              >
+                Skip
+              </button>
+            </div>
+          )}
           <button
-            onClick={clearPlaybackAlert}
-            className="ml-auto p-0.5 text-gray-400 hover:text-white"
+            onClick={() => {
+              clearPlaybackAlert();
+              clearPlaybackError();
+            }}
+            aria-label="Dismiss playback notification"
+            className="p-0.5 text-gray-400 hover:text-white"
           >
             ×
           </button>

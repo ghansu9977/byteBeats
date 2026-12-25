@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useFocus, PomodoroMode } from '@/context/FocusContext';
 import {
   X,
@@ -58,6 +58,40 @@ export default function FocusSleepModal() {
   } = useFocus();
 
   const [customSleepMinutes, setCustomSleepMinutes] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isFocusModalOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFocusModalOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [isFocusModalOpen, setFocusModalOpen]);
 
   if (!isFocusModalOpen) return null;
 
@@ -83,9 +117,17 @@ export default function FocusSleepModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
+      onClick={() => setFocusModalOpen(false)}
+    >
       <div
-        className="relative w-full max-w-lg bg-[#121218]/95 border border-white/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[90vh]"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="focus-sleep-modal-title"
+        tabIndex={-1}
+        className="relative w-full max-w-lg bg-[#121218]/95 border border-white/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[90vh] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -95,7 +137,7 @@ export default function FocusSleepModal() {
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white tracking-wide">Focus & Sleep Hub</h2>
+              <h2 id="focus-sleep-modal-title" className="text-base font-bold text-white tracking-wide">Focus & Sleep Hub</h2>
               <p className="text-xs text-gray-400">Timers, Ambient Soundscapes & Daily Flow</p>
             </div>
           </div>
@@ -215,6 +257,7 @@ export default function FocusSleepModal() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={resetPomodoro}
+                  aria-label="Reset Timer"
                   title="Reset Timer"
                   className="p-3 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition"
                 >

@@ -45,6 +45,8 @@ export default function Header() {
   const mobileSearchRef = useRef<HTMLFormElement>(null);
   const desktopSearchRef = useRef<HTMLFormElement>(null);
   const dismissedSuggestionsRef = useRef<boolean>(false);
+  const suggestAbortRef = useRef<AbortController | null>(null);
+  const suggestReqIdRef = useRef<number>(0);
 
   // Active status text for Focus & Sleep
   const getFocusBadge = () => {
@@ -83,18 +85,26 @@ export default function Header() {
   // Fetch live YouTube search suggestions (debounced)
   useEffect(() => {
     const q = inputVal.trim();
-    if (!q || q.includes('youtube.com') || q.includes('youtu.be') || q.includes('list=') || q.startsWith('PL')) {
+    if (!q || dismissedSuggestionsRef.current || q.includes('youtube.com') || q.includes('youtu.be') || q.includes('list=') || q.startsWith('PL')) {
       setSuggestions([]);
       return;
     }
 
+    const reqId = ++suggestReqIdRef.current;
+    suggestAbortRef.current?.abort();
     const controller = new AbortController();
+    suggestAbortRef.current = controller;
+
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) return;
         const data = await res.json();
-        if (!dismissedSuggestionsRef.current && Array.isArray(data?.suggestions)) {
+        if (
+          reqId === suggestReqIdRef.current &&
+          !dismissedSuggestionsRef.current &&
+          Array.isArray(data?.suggestions)
+        ) {
           setSuggestions(data.suggestions);
           setActiveSuggestionIdx(-1);
         }
@@ -124,11 +134,19 @@ export default function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const dismissSuggestions = () => {
+    dismissedSuggestionsRef.current = true;
+    suggestReqIdRef.current += 1;
+    suggestAbortRef.current?.abort();
+    setShowSuggestions(false);
+    setSuggestions([]);
+    setActiveSuggestionIdx(-1);
+  };
+
   const selectSuggestion = (text: string) => {
+    dismissSuggestions();
     setInputVal(text);
     setSearchQuery(text);
-    setShowSuggestions(false);
-    setActiveSuggestionIdx(-1);
     if (currentView !== 'search') {
       setCurrentView('search');
     }
@@ -143,6 +161,10 @@ export default function Header() {
   };
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      dismissSuggestions();
+      return;
+    }
     if (!showSuggestions || suggestions.length === 0) return;
 
     if (e.key === 'ArrowDown') {
@@ -151,11 +173,6 @@ export default function Header() {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveSuggestionIdx((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
-    } else if (e.key === 'Escape') {
-      dismissedSuggestionsRef.current = true;
-      setShowSuggestions(false);
-      setSuggestions([]);
-      setActiveSuggestionIdx(-1);
     } else if (e.key === 'Enter' && activeSuggestionIdx >= 0 && suggestions[activeSuggestionIdx]) {
       e.preventDefault();
       selectSuggestion(suggestions[activeSuggestionIdx]);
@@ -163,7 +180,7 @@ export default function Header() {
   };
 
   const renderSuggestionsDropdown = (isDesktop: boolean) => {
-    if (!showSuggestions || suggestions.length === 0 || !inputVal.trim()) return null;
+    if (!showSuggestions || dismissedSuggestionsRef.current || suggestions.length === 0 || !inputVal.trim()) return null;
 
     return (
       <div
@@ -208,6 +225,7 @@ export default function Header() {
                 <button
                   type="button"
                   onMouseDown={(e) => fillSuggestion(e, item, isDesktop)}
+                  aria-label={`Fill search bar with ${item}`}
                   title="Fill search bar"
                   className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition shrink-0"
                 >
@@ -271,6 +289,7 @@ export default function Header() {
             {canNavigateBack && (
               <button
                 onClick={navigateBack}
+                aria-label="Go back"
                 className="w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition"
                 style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
                 title="Back"
@@ -341,6 +360,8 @@ export default function Header() {
             {/* YT link icon */}
             <button
               onClick={() => setDirectYTOpen(true)}
+              aria-label="Stream YouTube link or playlist"
+              title="Stream YouTube link or playlist"
               className="w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition"
               style={{ background: 'rgba(255,45,85,0.1)', border: '1px solid rgba(255,45,85,0.25)', color: '#ff7090' }}
             >
@@ -393,6 +414,7 @@ export default function Header() {
             <button
               type="button"
               onClick={clearSearch}
+              aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-gray-500 hover:text-white transition"
               style={{ background: 'rgba(255,255,255,0.08)' }}
             >
@@ -431,7 +453,7 @@ export default function Header() {
                 e.currentTarget.style.background = 'rgba(255,255,255,0.07)';
                 e.currentTarget.style.borderColor = 'rgba(255,45,85,0.5)';
                 e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,45,85,0.1)';
-                setShowSuggestions(true);
+                setShowSuggestions(!dismissedSuggestionsRef.current);
                 if (currentView !== 'search') setCurrentView('search');
               }}
               onBlur={(e) => {
@@ -445,6 +467,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={clearSearch}
+                aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-white rounded-full transition"
               >
                 <X size={14} />
@@ -506,6 +529,7 @@ export default function Header() {
           {!isInsideApp && (
             <button
               onClick={() => setDownloadAppOpen(true)}
+              aria-label="Download Android App"
               className="p-2 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-full transition active:scale-95"
               title="Download Android App (.APK)"
             >

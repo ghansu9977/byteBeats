@@ -16,6 +16,7 @@ import {
   ListPlus,
 } from 'lucide-react';
 import { Song, Playlist } from '@/types/music';
+import SongActions from '@/components/ui/SongActions';
 
 type HomeCategoryTab = 'trending' | 'new' | 'bollywood' | 'punjabi' | 'lofi';
 
@@ -532,8 +533,9 @@ export default function HomeView() {
                 />
                 <button
                   onClick={(e) => handlePlayPlaylist(e, pl)}
-                  className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition"
-                  title="Play"
+                  aria-label={`Play playlist ${pl.title}`}
+                  className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center transition"
+                  title={`Play ${pl.title}`}
                 >
                   <Play size={14} fill="white" className="text-white ml-0.5" />
                 </button>
@@ -578,6 +580,7 @@ export default function HomeView() {
               <button
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
+                aria-pressed={activeTab === tab.id}
                 className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition ${
                   activeTab === tab.id
                     ? 'bg-rose-600 text-white font-semibold shadow-sm'
@@ -646,23 +649,16 @@ export default function HomeView() {
                   </div>
                 </div>
 
-                {/* Right: Duration & Heart */}
-                <div className="flex items-center gap-2.5 flex-shrink-0">
+                {/* Right: Duration, Add to Playlist & Like */}
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="text-[11px] text-gray-500 font-mono">
                     {song.durationFormatted}
                   </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleLikeSong(song.id);
-                      showToast(isLiked ? 'Removed from Liked' : 'Saved ❤️');
-                    }}
-                    className={`p-1 transition ${
-                      isLiked ? 'text-rose-500' : 'text-gray-500 hover:text-white'
-                    }`}
-                  >
-                    <Heart size={14} fill={isLiked ? 'currentColor' : 'none'} />
-                  </button>
+                  <SongActions
+                    song={song}
+                    iconSize={14}
+                    onAfterLike={(nowLiked) => showToast(nowLiked ? 'Saved ❤️' : 'Removed from Liked')}
+                  />
                 </div>
               </div>
             );

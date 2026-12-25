@@ -24,6 +24,7 @@ export default function CreatePlaylistModal() {
   const [error, setError] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const isValidYouTubePlaylistInput = (url: string): boolean => {
     const trimmed = url.trim();
@@ -37,20 +38,43 @@ export default function CreatePlaylistModal() {
     setError('');
     setMode('custom');
     setCreatePlaylistOpen(false);
+    const opener = prevFocusRef.current;
+    if (opener) {
+      requestAnimationFrame(() => {
+        opener.focus?.();
+      });
+    }
   };
 
   useEffect(() => {
     if (!isCreatePlaylistOpen) return;
-    const prevFocus = document.activeElement as HTMLElement | null;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         handleClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      prevFocus?.focus?.();
     };
   }, [isCreatePlaylistOpen]);
 
@@ -126,8 +150,9 @@ export default function CreatePlaylistModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-playlist-modal-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative"
+        className="w-full max-w-md bg-[#16161d] border border-white/10 rounded-2xl p-6 shadow-2xl relative focus:outline-none"
       >
         <button
           onClick={handleClose}

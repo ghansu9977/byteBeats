@@ -30,6 +30,7 @@ export default function QueueDrawer() {
           {queue.length > 1 && (
             <button
               onClick={clearQueue}
+              aria-label="Clear playback queue"
               className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-white/5 rounded-lg transition text-xs flex items-center gap-1"
               title="Clear queue"
             >
@@ -94,7 +95,8 @@ export default function QueueDrawer() {
 
                 <button
                   onClick={() => removeFromQueue(idx)}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-400 transition"
+                  aria-label={`Remove ${song.title} from queue`}
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-gray-400 hover:text-red-400 transition"
                   title="Remove from queue"
                 >
                   <X size={14} />

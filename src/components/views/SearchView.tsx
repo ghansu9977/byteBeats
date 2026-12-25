@@ -31,6 +31,7 @@ export default function SearchView() {
     toggleLikeSong,
     allArtists,
     setSelectedArtistId,
+    setSelectedAlbum,
     setCurrentView,
     setAddToPlaylistSong,
   } = useMusic();
@@ -283,6 +284,7 @@ export default function SearchView() {
     return [...sameArtist, ...sameGenre, ...others].slice(0, 12);
   }, [relatedSeed, isLoading]);
 
+  const isUsingFallbackRecommendations = !isLoading && liveRelated.length === 0;
   const relatedRecommendations = !isLoading && liveRelated.length > 0 ? liveRelated : fallbackRecommendations;
 
   return (
@@ -405,28 +407,45 @@ export default function SearchView() {
               {matchingAlbums.map((album) => (
                 <div
                   key={album.album}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
-                    if (album.songs.length > 0) {
-                      playSong(album.songs[0], album.songs);
+                    setSelectedAlbum(album.album);
+                    setCurrentView('album');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedAlbum(album.album);
+                      setCurrentView('album');
                     }
                   }}
-                  className="group bg-[#15151c] hover:bg-[#1e1e27] border border-white/5 hover:border-white/10 p-3 rounded-2xl cursor-pointer shadow-md transition"
+                  className="group bg-[#15151c] hover:bg-[#1e1e27] border border-white/5 hover:border-white/10 p-3 rounded-2xl cursor-pointer shadow-md transition focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
                   <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-2.5 bg-[#242430]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={album.cover} alt={album.album} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                      <div className="w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/40">
-                        <Play size={16} fill="currentColor" className="ml-0.5" />
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (album.songs.length > 0) {
+                          playSong(album.songs[0], album.songs);
+                        }
+                      }}
+                      aria-label={`Play album ${album.album}`}
+                      title={`Play album ${album.album}`}
+                      className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition shadow-lg shadow-rose-600/40"
+                    >
+                      <Play size={16} fill="currentColor" className="ml-0.5" />
+                    </button>
                   </div>
                   <h4 className="text-xs font-semibold text-white truncate group-hover:text-rose-400 transition">
                     {album.album}
                   </h4>
                   <p className="text-[11px] text-gray-400 truncate mt-0.5">{album.artist}</p>
                   <span className="text-[10px] text-rose-500/80 font-mono mt-1 inline-block">
-                    {album.songs.length} Tracks
+                    {album.songs.length} {album.songs.length === 1 ? 'Track' : 'Tracks'}
                   </span>
                 </div>
               ))}
@@ -566,15 +585,22 @@ export default function SearchView() {
       )}
 
       {/* 🎵 Contextual Continuous Related Songs Shelf */}
+      {!isLoading && (
       <div className="space-y-4 pt-2">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Music2 size={18} className="text-rose-500" />
-              <span>Recommended Related Tracks</span>
+              <span>
+                {isUsingFallbackRecommendations
+                  ? 'Popular Recommendations (Fallback)'
+                  : 'Recommended Related Tracks'}
+              </span>
             </h3>
             <p className="text-xs text-gray-400 mt-0.5">
-              Similar artists, moods & matching vibe so your music never stops
+              {isUsingFallbackRecommendations
+                ? 'Generic popular picks while no specific related tracks are available'
+                : 'Similar artists, moods & matching vibe so your music never stops'}
             </p>
           </div>
           <button
@@ -615,8 +641,10 @@ export default function SearchView() {
                       e.stopPropagation();
                       toggleLikeSong(song.id, song);
                     }}
+                    aria-label={isLiked ? `Unlike ${song.title}` : `Like ${song.title}`}
+                    aria-pressed={isLiked}
                     className={`absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-md transition ${
-                      isLiked ? 'text-rose-500' : 'text-white/70 opacity-0 group-hover:opacity-100 hover:text-white'
+                      isLiked ? 'text-rose-500' : 'text-white/70 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-white'
                     }`}
                   >
                     <Heart size={13} fill={isLiked ? 'currentColor' : 'none'} />
@@ -635,6 +663,7 @@ export default function SearchView() {
           })}
         </div>
       </div>
+      )}
     </div>
   );
 }

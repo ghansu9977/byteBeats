@@ -201,7 +201,37 @@ export async function GET(request: Request) {
   const ytChecks = await Promise.all(ytSongs.slice(0, 20).map(checkEmbeddable));
   const playableYtSongs = ytSongs.slice(0, 20).filter((_, idx) => ytChecks[idx]);
 
-  // Combine local matches + verified playable YouTube results
-  const combined = [...localResults, ...playableYtSongs];
-  return NextResponse.json({ results: combined });
+  // 5. Relevance threshold: filter out unrelated provider results when query tokens do not match
+  const normalizeStr = (s: string) =>
+    s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const normalizedQuery = normalizeStr(q);
+  const meaningfulTokens = normalizedQuery.split(' ').filter((t) => t.length >= 2);
+
+  const isRelevantSong = (song: any): boolean => {
+    if (meaningfulTokens.length === 0) return true;
+    const haystack = normalizeStr(`${song.title || ''} ${song.artist || ''} ${song.album || ''} ${song.genre || ''}`);
+    if (haystack.includes(normalizedQuery)) return true;
+
+    const matchedCount = meaningfulTokens.filter((tok) => {
+      if (haystack.includes(tok)) return true;
+      // Allow prefix match for longer tokens (>= 4 chars) to support mild typos/transliteration
+      if (tok.length >= 4 && haystack.includes(tok.slice(0, 4))) return true;
+      return false;
+    }).length;
+
+    // Require at least 1 meaningful token match, and if query has multiple specific tokens (e.g. hyphenated/QA strings), require >= 50%
+    if (meaningfulTokens.length >= 3) {
+      return matchedCount >= Math.ceil(meaningfulTokens.length * 0.5);
+    }
+    return matchedCount >= 1;
+  };
+
+  const relevantYtSongs = playableYtSongs.filter(isRelevantSong);
+
+  // Combine local matches + verified relevant playable YouTube results
+  const combined = [...localResults, ...relevantYtSongs];
+  return NextResponse.json({
+    results: combined,
+    matchQuality: combined.length > 0 ? 'exact' : 'none',
+  });
 }

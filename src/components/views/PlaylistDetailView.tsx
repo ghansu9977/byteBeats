@@ -10,6 +10,7 @@ export default function PlaylistDetailView() {
   const {
     selectedPlaylistId,
     playlists,
+    isStorageHydrated,
     setCurrentView,
     addSongToPlaylist,
     removeSongFromPlaylist,
@@ -26,6 +27,22 @@ export default function PlaylistDetailView() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const playlist = playlists.find((p) => p.id === selectedPlaylistId);
+
+  if (!isStorageHydrated && !playlist) {
+    return (
+      <div className="p-8 space-y-6 animate-pulse" aria-busy="true" aria-label="Loading playlist">
+        <div className="h-4 w-32 bg-white/10 rounded" />
+        <div className="flex flex-col md:flex-row items-center md:items-end gap-6 bg-white/5 p-6 rounded-3xl">
+          <div className="w-40 h-40 md:w-48 md:h-48 rounded-2xl bg-white/10" />
+          <div className="flex-1 space-y-3 w-full">
+            <div className="h-3 w-20 bg-white/10 rounded" />
+            <div className="h-8 w-64 bg-white/10 rounded" />
+            <div className="h-3 w-48 bg-white/10 rounded" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!playlist) {
     return (

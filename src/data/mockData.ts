@@ -9,7 +9,7 @@ export const CURATED_SONGS: Song[] = [
     duration: 228,
     durationFormatted: '3:48',
     cover: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&auto=format&fit=crop&q=80',
-    youtubeId: 'V4y_7q_lGv8',
+    youtubeId: 'hxMNYkLN7tI',
     genre: 'Bollywood',
     mood: ['Party', 'Workout', 'Happy'],
     plays: '420M',
@@ -22,6 +22,7 @@ export const CURATED_SONGS: Song[] = [
     artist: 'Hanumankind, Kalmi',
     album: 'Big Dawgs',
     duration: 234,
+    
     durationFormatted: '3:54',
     cover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80',
     youtubeId: 'hOHKltAiKXQ',
@@ -1033,21 +1034,6 @@ export const CURATED_SONGS: Song[] = [
     plays: '750M',
     releaseYear: 2022,
     lyrics: 'Mera balam thanedar chalave gypsy...',
-  },
-{
-    id: 'song-aaj-ki-raat',
-    title: 'Aaj Ki Raat',
-    artist: 'Madhubanti Bagchi, Sachin-Jigar, Amitabh Bhattacharya',
-    album: 'Stree 2',
-    duration: 228,
-    durationFormatted: '3:48',
-    cover: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=600&auto=format&fit=crop&q=80',
-    youtubeId: 'hxMNYkLN7tI',
-    genre: 'Bollywood',
-    mood: ['Party', 'Dance'],
-    plays: '450M',
-    releaseYear: 2024,
-    lyrics: 'Aaj ki raat maza husn ka aankhon se lijiye...',
   },
 ];
 
